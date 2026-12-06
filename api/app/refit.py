@@ -6,17 +6,28 @@ lock makes sure only one refit runs at a time. Moving to Celery or another queue
 later changes only this module."""
 
 import logging
+import re
 import threading
 import time
 from typing import Protocol
 
-from sqlalchemy import text
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sqlalchemy import exists, select, text
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import SessionLocal
+from app.models import Candidate, CandidateFeature, CandidateScore, Feedback, ModelRun
 
 log = logging.getLogger(__name__)
 REFIT_LOCK_ID = 42_001
+EVIDENCE_WEIGHT = 0.1  # evidence share of the risk score (docs/decisions/0005)
+MIN_LABELS = 4  # field labels (with vectors, both outcomes) before the head is trained
+PRIOR_LABELS = 20  # shrink toward the pipeline: head weight = n / (n + PRIOR_LABELS)
+FIELD_TRUTH = {"confirmed": 1.0, "no_well": 0.0}
 
 
 class RefitService(Protocol):
@@ -48,11 +59,91 @@ class LocalRefitService:
             finally:
                 session.execute(text("SELECT pg_advisory_unlock(:id)"), {"id": REFIT_LOCK_ID})
 
-    def refit(self, session) -> None:
-        # TODO(rishi): refit the stacker and the logistic head on candidate_features,
-        # using only feedback rows that have a feature vector (log the ones skipped),
-        # write a new model_runs row (kind='refit') and new candidate_scores.
-        log.info("refit requested; not implemented yet")
+    def refit(self, session: Session) -> None:
+        refit(session)
+
+
+def _logit(p: np.ndarray) -> np.ndarray:
+    p = np.clip(p, 1e-4, 1 - 1e-4)
+    return np.log(p / (1 - p))
+
+
+def refit(session: Session) -> None:
+    """New scores from the latest pipeline run plus all field feedback.
+
+    Field truth overrides the model for the sites it covers. With enough labels, a
+    logistic head on [pipeline logit, stacker inputs, U-Net encoder vector] re-scores
+    the rest, blended with the pipeline's calibrated probability by label count."""
+    has_scores = exists().where(CandidateScore.run_id == ModelRun.run_id)
+    base = session.scalars(
+        select(ModelRun.run_id)
+        .where(ModelRun.kind == "pipeline", has_scores)
+        .order_by(ModelRun.started_at.desc())
+        .limit(1)
+    ).first()
+    if base is None:
+        log.info("refit: no pipeline run yet")
+        return
+    scores = session.scalars(select(CandidateScore).where(CandidateScore.run_id == base)).all()
+    known = set(session.scalars(select(Candidate.cand_id).where(Candidate.kind == "known_orphan")))
+    truth: dict[str, float] = {}  # latest report per site wins
+    for cand_id, outcome in session.execute(
+        select(Feedback.cand_id, Feedback.outcome).order_by(Feedback.created_at)
+    ):
+        if outcome in FIELD_TRUTH:
+            truth[cand_id] = FIELD_TRUTH[outcome]
+    vectors = dict(  # newest vector per candidate
+        session.execute(
+            select(CandidateFeature.cand_id, CandidateFeature.vector)
+            .join(ModelRun, ModelRun.run_id == CandidateFeature.run_id)
+            .order_by(ModelRun.started_at)
+        ).all()
+    )
+
+    base_p = np.array([s.probability for s in scores])
+    new_p = base_p.copy()
+    labelled = [c for c in truth if c in vectors]
+    skipped = sorted(set(truth) - set(vectors))
+    if skipped:
+        log.info("refit: %d labelled sites have no feature vector: %s", len(skipped), skipped)
+    y = np.array([truth[c] for c in labelled])
+    head_trained = bool(len(labelled) >= MIN_LABELS and 0 < y.sum() < len(y))
+    if head_trained:
+        p_of = {s.cand_id: s.probability for s in scores}
+        X = np.array([[_logit(np.array(p_of.get(c, 0.5))), *vectors[c]] for c in labelled])
+        head = make_pipeline(
+            StandardScaler(), LogisticRegression(C=0.1, class_weight="balanced", max_iter=1000)
+        ).fit(X, y)
+        idx = [i for i, s in enumerate(scores) if s.cand_id in vectors and s.cand_id not in known]
+        Xa = np.array([[_logit(base_p[i]), *vectors[scores[i].cand_id]] for i in idx])
+        w = len(labelled) / (len(labelled) + PRIOR_LABELS)
+        new_p[idx] = w * head.predict_proba(Xa)[:, 1] + (1 - w) * base_p[idx]
+    for i, s in enumerate(scores):
+        if s.cand_id in truth:
+            new_p[i] = truth[s.cand_id]
+
+    risk = np.array([s.risk_score for s in scores]) + EVIDENCE_WEIGHT * (new_p - base_p)
+    run = ModelRun(
+        kind="refit",
+        model_versions={"base_run": str(base), "prior_labels": PRIOR_LABELS},
+        metrics={"n_labels": len(truth), "n_with_vectors": len(labelled),
+                 "head_trained": head_trained, "skipped_no_vector": skipped},
+    )  # fmt: skip
+    session.add(run)
+    session.flush()
+    for rank, i in enumerate(np.argsort(-risk), 1):
+        s = scores[i]
+        # keep the "NN% likely a well" line in step with the new probability
+        reasons = [re.sub(r"^\d+% likely", f"{new_p[i]:.0%} likely", r) for r in s.reasons]
+        if s.cand_id in truth:
+            reasons.insert(0, "Field report: well confirmed" if truth[s.cand_id] else
+                           "Field report: no well found")  # fmt: skip
+        session.add(
+            CandidateScore(run_id=run.run_id, cand_id=s.cand_id, probability=float(new_p[i]),
+                           risk_score=float(risk[i]), rank=rank, reasons=reasons)
+        )  # fmt: skip
+    session.commit()
+    log.info("refit %s: %d labels, head trained: %s", run.run_id, len(truth), head_trained)
 
 
 _service: RefitService | None = None
