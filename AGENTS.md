@@ -24,7 +24,7 @@ decisions in `docs/decisions/`.
   Seed demo data: `docker compose exec api uv run --no-sync python -m app.seed /fixtures/candidates.geojson`
 - API alone: `docker compose up db -d`, then `cd api && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload`
 - API checks: `cd api && uv run pytest` (needs PostGIS running) and `uv run alembic check`
-- Pipeline: `cd pipeline && uv sync && uv run pytest`. GPU training (TensorFlow for LBNL, PyTorch + smp for LiDAR) runs on Colab, never in this environment.
+- Pipeline: `cd pipeline && uv sync && uv run pytest`. Download county layers: `uv run python -m download` (Warren; pass a FIPS such as 42031 for Clarion). GPU training (TensorFlow for LBNL, PyTorch + smp for LiDAR) runs on Colab, never in this environment.
 - Web: `cd web && npm ci && npm run dev`. Lint `npm run lint`, types `npm run typecheck`.
 - Changed an endpoint? `cd api && uv run python -m app.export_openapi ../web/openapi.json && cd ../web && npm run gen:api`. CI fails if these are stale.
 - New table or column? Edit `api/app/models.py`, then `cd api && uv run alembic revision --autogenerate -m "..."` and read the generated file before committing.
