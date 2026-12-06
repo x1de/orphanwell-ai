@@ -76,10 +76,10 @@ def records(rc: np.ndarray, heat, feats, transform) -> pd.DataFrame:
     return pd.DataFrame({"x": xs, "y": ys, "prob": heat[r, c], "vector": list(vec)})
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, default=OUT / "unet.pt")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = build_model(None).to(device).eval()
     model.load_state_dict(torch.load(args.model, map_location=device))
