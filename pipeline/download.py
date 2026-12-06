@@ -36,14 +36,24 @@ PWS_AREAS = "https://imagery.pasda.psu.edu/arcgis/rest/services/pasda/DEP2/MapSe
 AML = "https://conservationexplorer.dcnr.pa.gov/arcgis/rest/services/PA_Public/AML_Points/MapServer"
 WBD_HUC12 = "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6"
 NHD_FLOWLINES = "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6"
-ROADS_ZIP = "https://www2.census.gov/geo/tiger/TIGER2025/ROADS/tl_2025_{fips}_roads.zip"
+# census.gov refuses scripted downloads of the 2025 files; 2024 roads are fine for this.
+ROADS_ZIP = "https://www2.census.gov/geo/tiger/TIGER2024/ROADS/tl_2024_{fips}_roads.zip"
 
 # name -> (layer url, kept fields). Fields are matched case-insensitively.
 LAYERS: dict[str, tuple[str, list[str]]] = {
     "pagwis": (
         PAGWIS,
-        ["PAWellID", "Site_Type", "Water_Use", "Well_Use", "Well_Depth", "Location_Method"],
-    ),
+        [
+            "PAWellID",
+            "LatitudeDD",
+            "LongitudeDD",
+            "Site_Type",
+            "Water_Use",
+            "Well_Use",
+            "Well_Depth",
+            "Location_Method",
+        ],
+    ),  # fmt: skip
     "buildings": (STRUCTURES, ["BUILD_ID", "OCC_CLS", "PRIM_OCC", "OUTBLDG", "SQMETERS"]),
     "pws_areas": (PWS_AREAS, ["PWS_ID", "NAME", "GW_SOURCE", "SW_SOURCE"]),
     "pws_intakes": (f"{EMAPPA}/2", ["PWS_ID", "SYSTEM_NAME", "ACTIVITY"]),
@@ -53,6 +63,9 @@ LAYERS: dict[str, tuple[str, list[str]]] = {
     "huc12": (WBD_HUC12, ["huc12", "name", "areasqkm"]),
     "streams": (NHD_FLOWLINES, ["permanent_identifier", "gnis_name", "ftype", "fcode"]),
 }
+# PaGWIS's ESRI_OID is virtual and changes between requests, so page it by stable fields
+# instead (PAWellID repeats, so the coordinates break ties).
+ORDER_BY = {"pagwis": ["PAWellID", "LatitudeDD", "LongitudeDD"]}
 WELL_FIELDS = [
     "PERMIT_NUMBER", "WELL_TYPE", "WELL_STATUS", "PERMIT_DATE", "SPUD_DATE", "DATE_PLUGGED",
     "UNCONVENTIONAL_IND", "COAL_IND", "WELL_CONFIG_CODE", "SURFACE_ELEVATION", "HUC_CODE",
@@ -68,13 +81,20 @@ def _get(url: str, **params: str | int) -> dict:
     return body
 
 
-def arcgis_layer(url: str, fields: list[str], **query: str) -> gpd.GeoDataFrame:
-    """All features matching `query`, paged until an empty page, gated on returnCountOnly."""
+def arcgis_layer(
+    url: str, fields: list[str], order_by: list[str] | None = None, **query: str
+) -> gpd.GeoDataFrame:
+    """All features matching `query`, paged until an empty page, gated on returnCountOnly.
+    Exact duplicate rows (same attributes and point) are dropped after the gate."""
     meta = _get(url)
-    oid = meta["objectIdField"]
-    page_size = meta.get("maxRecordCount", 1000)
     known = {f["name"].lower(): f["name"] for f in meta["fields"]}
-    out_fields = [known[f.lower()] for f in fields] + [oid]
+    # MapServer layers may omit objectIdField; the OID-typed field is the same thing.
+    oid = meta.get("objectIdField") or next(
+        f["name"] for f in meta["fields"] if f["type"] == "esriFieldTypeOID"
+    )
+    order = [known[f.lower()] for f in order_by] if order_by else [oid]
+    page_size = meta.get("maxRecordCount", 1000)
+    out_fields = [known[f.lower()] for f in fields] + ([] if order_by else [oid])
     base = {"where": "1=1", "outSR": 4326, **query}
 
     frames, offset = [], 0
@@ -83,7 +103,7 @@ def arcgis_layer(url: str, fields: list[str], **query: str) -> gpd.GeoDataFrame:
             f"{url}/query",
             **base,
             outFields=",".join(out_fields),
-            orderByFields=oid,
+            orderByFields=",".join(order),
             resultOffset=offset,
             resultRecordCount=page_size,
             f="geojson",
@@ -99,9 +119,11 @@ def arcgis_layer(url: str, fields: list[str], **query: str) -> gpd.GeoDataFrame:
             raise RuntimeError(f"{url}: got 0 rows, server count is {expected}")
         return gpd.GeoDataFrame(columns=[f.lower() for f in fields], geometry=[], crs=STORAGE_CRS)
     gdf = pd.concat(frames, ignore_index=True)
-    if len(gdf) != expected or gdf[oid].duplicated().any():
+    if len(gdf) != expected or (not order_by and gdf[oid].duplicated().any()):
         raise RuntimeError(f"{url}: got {len(gdf)} rows, server count is {expected}")
-    gdf = gpd.GeoDataFrame(gdf.drop(columns=oid), geometry="geometry", crs=STORAGE_CRS)
+    gdf = gdf.drop(columns=[] if order_by else [oid])
+    key = gdf.drop(columns="geometry").astype(str).assign(wkb=gdf.geometry.to_wkb())
+    gdf = gpd.GeoDataFrame(gdf[~key.duplicated()], geometry="geometry", crs=STORAGE_CRS)
     gdf.columns = [c.lower() if c != "geometry" else c for c in gdf.columns]
     return gdf
 
@@ -128,8 +150,10 @@ def main(fips: str = "42123") -> None:
     save("dep_wells", wells)
 
     for layer, (url, fields) in LAYERS.items():
-        gdf = arcgis_layer(url, fields, **bbox)
-        save(layer, gdf.clip(area) if len(gdf) else gdf)
+        gdf = arcgis_layer(url, fields, ORDER_BY.get(layer), **bbox)
+        if len(gdf):  # a few building footprints are invalid and break the clip
+            gdf = gdf.set_geometry(gdf.make_valid()).clip(area)
+        save(layer, gdf)
 
     roads = gpd.read_file(ROADS_ZIP.format(fips=fips), columns=["LINEARID", "FULLNAME", "MTFCC"])
     roads.columns = [c.lower() if c != "geometry" else c for c in roads.columns]
