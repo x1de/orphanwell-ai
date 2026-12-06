@@ -1,0 +1,35 @@
+# docker compose up --build   -> web http://localhost:5173, API http://localhost:8000/docs
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: orphanwell
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orphanwell}
+      POSTGRES_DB: orphanwell
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orphanwell"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgresql+psycopg://orphanwell:${POSTGRES_PASSWORD:-orphanwell}@db:5432/orphanwell
+      ASSETS_DIR: /data/assets
+      ASSETS_BASE_URL: ${ASSETS_BASE_URL:-http://localhost:8000/assets}
+    volumes:
+      - ./data/assets:/data/assets:ro
+      - ./tests/fixtures:/fixtures:ro
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: ./web
+    ports: ["5173:80"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

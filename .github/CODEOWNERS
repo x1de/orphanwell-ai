@@ -1,0 +1,8 @@
+# GitHub asks the owner to review changes in their area automatically.
+*                 @x1de @sohm-14
+/pipeline/        @x1de
+/pipeline/maps/   @sohm-14
+/api/             @x1de
+/infra/           @x1de
+/compose.yaml     @x1de
+/web/             @sohm-14

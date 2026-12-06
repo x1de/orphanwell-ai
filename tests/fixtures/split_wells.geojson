@@ -1,0 +1,89 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2380487,
+     41.9070621
+    ]
+   },
+   "properties": {
+    "well_id": "in_test",
+    "expected_split": "test"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.1790716,
+     41.86111
+    ]
+   },
+   "properties": {
+    "well_id": "in_val",
+    "expected_split": "val"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2018947,
+     41.9065015
+    ]
+   },
+   "properties": {
+    "well_id": "near_test",
+    "expected_split": "buffer"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.159199,
+     41.9238374
+    ]
+   },
+   "properties": {
+    "well_id": "far_train",
+    "expected_split": "train"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2151995,
+     41.8616773
+    ]
+   },
+   "properties": {
+    "well_id": "near_val",
+    "expected_split": "buffer"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2577167,
+     41.8488207
+    ]
+   },
+   "properties": {
+    "well_id": "c_train",
+    "expected_split": "train"
+   }
+  }
+ ]
+}

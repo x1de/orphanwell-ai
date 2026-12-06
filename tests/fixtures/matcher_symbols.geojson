@@ -1,0 +1,33 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2690369,
+     41.8399855
+    ]
+   },
+   "properties": {
+    "symbol_id": "S80",
+    "expected_dist_m": 80
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2699709,
+     41.8410803
+    ]
+   },
+   "properties": {
+    "symbol_id": "S120",
+    "expected_dist_m": 120
+   }
+  }
+ ]
+}

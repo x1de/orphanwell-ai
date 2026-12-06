@@ -1,0 +1,58 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+CandidateKind = Literal["map", "lidar", "known_orphan"]
+Outcome = Literal["confirmed", "no_well", "inaccessible"]
+
+
+class Point(BaseModel):
+    type: Literal["Point"] = "Point"
+    coordinates: tuple[float, float]  # [lon, lat], EPSG:4326
+
+
+class CandidateProperties(BaseModel):
+    cand_id: str
+    kind: CandidateKind
+    probability: float
+    risk_score: float
+    rank: int
+    reasons: list[str]
+    dist_water_well_m: float | None
+    dist_building_m: float | None
+    dist_stream_m: float | None
+    in_mined_area: bool
+
+
+class CandidateFeature(BaseModel):
+    type: Literal["Feature"] = "Feature"
+    id: str
+    geometry: Point
+    properties: CandidateProperties
+
+
+class CandidateCollection(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    run_id: uuid.UUID | None
+    features: list[CandidateFeature]
+
+
+class CandidateDetail(CandidateFeature):
+    map_crop_url: str
+    lidar_chip_url: str
+
+
+class FeedbackIn(BaseModel):
+    cand_id: str
+    outcome: Outcome
+    lon: float | None = Field(default=None, ge=-180, le=180, description="Where the user stood")
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    note: str | None = None
+
+
+class FeedbackOut(BaseModel):
+    feedback_id: uuid.UUID
+    created_at: datetime
+    refit_queued: bool

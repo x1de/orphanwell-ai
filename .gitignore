@@ -1,0 +1,22 @@
+# Real data never goes in git; CI uses tests/fixtures only.
+data/
+*.tif
+*.tiff
+*.parquet
+*.gpkg
+*.h5
+*.pt
+*.pth
+*.ckpt
+
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+.obsidian/workspace*.json
