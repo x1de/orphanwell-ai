@@ -156,3 +156,12 @@ def get_refit_service() -> RefitService:
     if _service is None:
         _service = LocalRefitService(get_settings().refit_debounce_seconds)
     return _service
+
+
+if __name__ == "__main__":
+    # After loading a new pipeline run: `uv run python -m app.refit` re-applies field
+    # reports, otherwise the new run (shown as the latest) would hide them until the
+    # next feedback arrives.
+    logging.basicConfig(level=logging.INFO)
+    with SessionLocal() as session:
+        refit(session)
