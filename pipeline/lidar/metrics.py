@@ -28,9 +28,9 @@ def find_peaks(heat: np.ndarray, min_peak: float = MIN_PEAK) -> np.ndarray:
     return out[np.argsort(-out[:, 2])]
 
 
-def point_ap(peaks: list[np.ndarray], truths: list[np.ndarray]) -> dict[str, float]:
-    """Average precision of peaks against wells, one list entry per chip. Each well can be
-    hit once; wells never found count against recall, so AP is not inflated."""
+def ranked_hits(peaks: list[np.ndarray], truths: list[np.ndarray]) -> tuple[np.ndarray, int]:
+    """Hit flags of all peaks sorted by score (highest first), and the number of wells.
+    One list entry per chip or tile. Each well can be hit once, by its first peak."""
     scores, hits = [], []
     for p, t in zip(peaks, truths, strict=True):
         free = np.ones(len(t), bool)
@@ -42,11 +42,17 @@ def point_ap(peaks: list[np.ndarray], truths: list[np.ndarray]) -> dict[str, flo
                 free[d.argmin()] = False
             scores.append(s)
             hits.append(hit)
-    n_true = sum(len(t) for t in truths)
-    if not n_true or not scores:
+    order = np.argsort(-np.array(scores, dtype=np.float32), kind="stable")
+    return np.array(hits, bool)[order], sum(len(t) for t in truths)
+
+
+def point_ap(peaks: list[np.ndarray], truths: list[np.ndarray]) -> dict[str, float]:
+    """Average precision of peaks against wells; wells never found count against recall,
+    so AP is not inflated."""
+    hits, n_true = ranked_hits(peaks, truths)
+    if not n_true or not len(hits):
         return {"ap": 0.0, "recall": 0.0, "n_wells": n_true}
-    order = np.argsort(-np.array(scores))
-    tp = np.cumsum(np.array(hits)[order])
+    tp = np.cumsum(hits)
     precision = tp / np.arange(1, len(tp) + 1)
     recall = tp / n_true
     ap = float(np.sum(np.diff(np.concatenate([[0], recall])) * precision))
