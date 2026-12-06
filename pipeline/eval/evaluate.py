@@ -44,6 +44,7 @@ OUT = DATA / "eval"
 EJ_AREAS = "https://imagery.pasda.psu.edu/arcgis/rest/services/pasda/DEP/MapServer/12"
 TOP_K = 100
 WIN = 1024
+HALO = 32  # > the baseline's widest filter (LoG at sigma 5 reaches ~20 px)
 REVEAL, DRAWS, TOP_PRECISION = 20, 20, 50  # simulated feedback
 LIDAR_FOUND = 0.5
 
@@ -87,10 +88,13 @@ def lidar_detector(area, wells: gpd.GeoDataFrame) -> dict:
             base = np.zeros_like(heat)
             for r in range(0, win.height, WIN):
                 for c in range(0, win.width, WIN):
-                    w = Window(win.col_off + c, win.row_off + r,
-                               min(WIN, win.width - c), min(WIN, win.height - r))  # fmt: skip
-                    x = cs.read(window=w)
-                    base[r : r + w.height, c : c + w.width] = baseline_heatmap(baseline, x)
+                    h_, w_ = min(WIN, win.height - r), min(WIN, win.width - c)
+                    # read a halo so the baseline's filters don't see fake block edges
+                    w = Window(win.col_off + c - HALO, win.row_off + r - HALO,
+                               w_ + 2 * HALO, h_ + 2 * HALO)  # fmt: skip
+                    x = cs.read(window=w, boundless=True, fill_value=0)
+                    tile = baseline_heatmap(baseline, x)
+                    base[r : r + h_, c : c + w_] = tile[HALO : HALO + h_, HALO : HALO + w_]
             base[cs.read(1, window=win) == 0] = 0
             peaks["baseline"].append(find_peaks(np.where(inside, base, 0)))
 
