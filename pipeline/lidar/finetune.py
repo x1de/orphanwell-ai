@@ -10,8 +10,9 @@
    Reports in the test or validation block, or their buffer, are never used.
 3. Fine-tune from data/lidar/unet.pt with those chips at FEEDBACK_WEIGHT, plus a
    sample of the original training chips so the model doesn't forget.
-4. Promote the new weights only if validation PR-AUC doesn't drop by more than
-   PROMOTE_TOLERANCE; then scan, stack, rank and load a new pipeline run.
+4. Promote the new weights only if validation PR-AUC stays within PROMOTE_TOLERANCE
+   of the original model's; then scan, stack, rank, load a new pipeline run and
+   refit on field feedback.
 Runs on a laptop CPU in roughly an hour plus the scan; a GPU is faster.
 """
 
@@ -99,10 +100,15 @@ def main() -> None:
                 "--lr", "1e-4", "--max-train", "1000", "--skip-baseline",
                 "--out", str(candidate)])  # fmt: skip
 
-    old = json.loads((LIDAR / "unet.json").read_text())["unet_val"]["ap"]
+    # Compare with the first promoted model, not last night's: a per-night tolerance
+    # would let validation PR-AUC slide by PROMOTE_TOLERANCE every night.
+    base = LIDAR / "unet_base.json"
+    if not base.exists():
+        shutil.copy(LIDAR / "unet.json", base)
+    ref = json.loads(base.read_text())["unet_val"]["ap"]
     new = json.loads(candidate.with_suffix(".json").read_text())["unet_val"]["ap"]
-    print(f"val PR-AUC: current {old:.3f}, fine-tuned {new:.3f}")
-    if new < old - PROMOTE_TOLERANCE:
+    print(f"val PR-AUC: reference {ref:.3f}, fine-tuned {new:.3f}")
+    if new < ref - PROMOTE_TOLERANCE:
         print("kept the current model")
         return
     shutil.copy(LIDAR / "unet.pt", LIDAR / "unet_prev.pt")
@@ -116,6 +122,8 @@ def main() -> None:
     api = Path(__file__).resolve().parents[2] / "api"
     out = DATA / "out" / "candidates.geojson"
     subprocess.run(["uv", "run", "python", "-m", "app.seed", str(out)], cwd=api, check=True)
+    # the new run is now the latest: re-apply field reports on top of it
+    subprocess.run(["uv", "run", "python", "-m", "app.refit"], cwd=api, check=True)
 
 
 if __name__ == "__main__":
