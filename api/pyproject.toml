@@ -9,6 +9,7 @@ dependencies = [
     "geoalchemy2>=0.21.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",
+    "scikit-learn>=1.9.1",
     "sqlalchemy>=2",
     "uvicorn[standard]>=0.55.0",
 ]
