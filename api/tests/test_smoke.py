@@ -1,4 +1,7 @@
+import json
+
 from app.schemas import CandidateCollection, CandidateDetail, FeedbackOut
+from app.seed import seed
 
 
 def test_health(client):
@@ -26,3 +29,21 @@ def test_feedback(client):
     )
     assert r.status_code == 200
     FeedbackOut.model_validate(r.json())
+
+
+def test_reload_keeps_ids_of_moved_detections(client, tmp_path):
+    """ADR 0003: a detection that moves < 15 m keeps its cand_id (and so its feedback)."""
+    before = client.get("/candidates").json()["features"]
+    moved = [f for f in before if f["properties"]["kind"] != "known_orphan"]
+    for f in moved:
+        del f["properties"]["cand_id"]
+        lon, lat = f["geometry"]["coordinates"]
+        f["geometry"]["coordinates"] = [lon + 0.0001, lat]  # ~8 m east
+    path = tmp_path / "run2.geojson"
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": moved}))
+    seed(str(path))
+
+    after = client.get("/candidates").json()["features"]
+    assert sorted(f["id"] for f in after) == sorted(
+        f["id"] for f in before if f["properties"]["kind"] != "known_orphan"
+    )
