@@ -12,6 +12,7 @@ the same chips so the two numbers compare directly.
 
 import argparse
 import json
+import pickle
 from pathlib import Path
 
 import geopandas as gpd
@@ -122,6 +123,7 @@ def main(argv: list[str] | None = None) -> None:
         sub = np.random.default_rng(0).permutation(len(train))[:BASELINE_CHIPS]
         ys = np.stack([gaussian_target(train.points[i], train.x.shape[-1]) for i in sub])
         logit = fit_baseline(train.x[sub], ys)
+        (OUT / "baseline.pkl").write_bytes(pickle.dumps(logit))  # scored on the test block
         peaks = [find_peaks(baseline_heatmap(logit, x)) for x in val.x]
         metrics["baseline_val"] = point_ap(peaks, val.points)
         print("logistic baseline, val:", metrics["baseline_val"])
