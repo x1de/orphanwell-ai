@@ -68,21 +68,32 @@ def list_tiles(county: gpd.GeoDataFrame) -> list[dict]:
     return sorted(newest.values(), key=lambda it: it["title"])
 
 
+def remote_size(url: str) -> int:
+    """Byte size from the server. TNM's sizeInBytes is stale for many tiles."""
+    r = requests.head(url, allow_redirects=True, timeout=60)
+    r.raise_for_status()
+    return int(r.headers["Content-Length"])
+
+
 def download(item: dict) -> Path:
     url = item["urls"].get("TIFF", item["downloadURL"])
     dest = TILES / Path(url).name
-    size = item["sizeInBytes"]
-    if dest.exists() and dest.stat().st_size == size:
-        return dest
+    if dest.exists():
+        return dest  # only ever renamed from a complete .part
+    size = remote_size(url)
     part = dest.with_suffix(".part")
     have = part.stat().st_size if part.exists() else 0
-    headers = {"Range": f"bytes={have}-"} if have else {}
-    with requests.get(url, headers=headers, stream=True, timeout=120) as r:
-        r.raise_for_status()
-        mode = "ab" if r.status_code == 206 else "wb"
-        with part.open(mode) as f:
-            for chunk in r.iter_content(1 << 22):
-                f.write(chunk)
+    if have > size:
+        part.unlink()
+        have = 0
+    if have < size:
+        headers = {"Range": f"bytes={have}-"} if have else {}
+        with requests.get(url, headers=headers, stream=True, timeout=120) as r:
+            r.raise_for_status()
+            mode = "ab" if r.status_code == 206 else "wb"
+            with part.open(mode) as f:
+                for chunk in r.iter_content(1 << 22):
+                    f.write(chunk)
     if part.stat().st_size != size:
         raise RuntimeError(f"{dest.name}: {part.stat().st_size} of {size} bytes, rerun to resume")
     part.rename(dest)
@@ -148,7 +159,7 @@ def main() -> None:
     CHANNELS.mkdir(parents=True, exist_ok=True)
     county = gpd.read_parquet(DATA / "raw" / "county.parquet")
     tiles = list_tiles(county)
-    total_gb = sum(it["sizeInBytes"] for it in tiles) / 1e9
+    total_gb = sum(it["sizeInBytes"] for it in tiles) / 1e9  # TNM estimate, may be stale
     print(f"{len(tiles)} tiles, {total_gb:.1f} GB")
     for i, item in enumerate(tiles, 1):
         src = download(item)
