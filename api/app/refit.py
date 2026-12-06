@@ -92,11 +92,13 @@ def refit(session: Session) -> None:
     ):
         if outcome in FIELD_TRUTH:
             truth[cand_id] = FIELD_TRUTH[outcome]
-    vectors = dict(  # newest vector per candidate
+    # Vectors from the base run only: each run's U-Net encoder (and so its feature space)
+    # can differ, so mixing runs would train and score the head on incomparable inputs.
+    vectors = dict(
         session.execute(
-            select(CandidateFeature.cand_id, CandidateFeature.vector)
-            .join(ModelRun, ModelRun.run_id == CandidateFeature.run_id)
-            .order_by(ModelRun.started_at)
+            select(CandidateFeature.cand_id, CandidateFeature.vector).where(
+                CandidateFeature.run_id == base
+            )
         ).all()
     )
 
