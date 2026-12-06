@@ -89,7 +89,7 @@ def check_no_leakage(train: Chips) -> None:
         assert_no_leakage(foot, hucs, set(lock[held_out]), lock["buffer_m"])
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch", type=int, default=16)
@@ -98,14 +98,18 @@ def main() -> None:
     ap.add_argument("--feedback", type=Path, help="extra chips from field feedback")
     ap.add_argument("--out", type=Path, default=OUT / "unet.pt")
     ap.add_argument("--skip-baseline", action="store_true")
-    args = ap.parse_args()
+    ap.add_argument("--max-train", type=int, help="random subset of train chips (CPU runs)")
+    args = ap.parse_args(argv)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     OUT.mkdir(parents=True, exist_ok=True)
 
     train = Chips(DATA / "chips" / "train.npz", augment=True)
     val = Chips(DATA / "chips" / "val.npz", augment=False)
     check_no_leakage(train)
-    sets = [train]
+    sets: list[Dataset] = [train]
+    if args.max_train and args.max_train < len(train):
+        pick = np.random.default_rng(0).permutation(len(train))[: args.max_train]
+        sets = [torch.utils.data.Subset(train, pick.tolist())]
     if args.feedback:
         sets.append(Chips(args.feedback, augment=True, weight=FEEDBACK_WEIGHT))
     loader = DataLoader(
