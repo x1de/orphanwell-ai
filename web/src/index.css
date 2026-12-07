@@ -10,8 +10,32 @@ body,
   grid-template-columns: 1fr 360px;
   height: 100%;
 }
+.map-wrap {
+  position: relative;
+  height: 100%;
+}
 .map {
   height: 100%;
+}
+.map-toggles {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+}
+.map-toggles button {
+  padding: 6px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.map-toggles button[aria-pressed='true'] {
+  background: #1f2937;
+  border-color: #1f2937;
+  color: #fff;
 }
 .list {
   overflow-y: auto;
