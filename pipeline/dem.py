@@ -77,7 +77,11 @@ def remote_size(url: str) -> int:
 
 def download(item: dict) -> Path:
     url = item["urls"].get("TIFF", item["downloadURL"])
-    dest = TILES / Path(url).name
+    return fetch(url, TILES / Path(url).name)
+
+
+def fetch(url: str, dest: Path) -> Path:
+    """Resumable download to dest, checked against the server's Content-Length."""
     if dest.exists():
         return dest  # only ever renamed from a complete .part
     size = remote_size(url)
