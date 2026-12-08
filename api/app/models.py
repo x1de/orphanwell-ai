@@ -95,7 +95,7 @@ class Feedback(Base):
     cand_id: Mapped[str] = mapped_column(ForeignKey("candidates.cand_id"), nullable=False)
     outcome: Mapped[str] = mapped_column(
         String, nullable=False
-    )  # confirmed | no_well | inaccessible
+    )  # confirmed | leaking | no_well | inaccessible
     role: Mapped[str] = mapped_column(String, nullable=False)
     user_geom: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=SRID, spatial_index=False))
     note: Mapped[str | None] = mapped_column(Text)

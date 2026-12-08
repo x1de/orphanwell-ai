@@ -22,13 +22,21 @@ from app.actions import recommend
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Candidate, CandidateFeature, CandidateScore, Feedback, ModelRun
+from app.queries import latest_scored_run
 
 log = logging.getLogger(__name__)
 REFIT_LOCK_ID = 42_001
 RISK_FLOOR = 0.1  # risk = P(well) x (FLOOR + (1 - FLOOR) x danger); same as the ranker, ADR 0007
 MIN_LABELS = 4  # field labels (with vectors, both outcomes) before the head is trained
 PRIOR_LABELS = 20  # shrink toward the pipeline: head weight = n / (n + PRIOR_LABELS)
-FIELD_TRUTH = {"confirmed": 1.0, "no_well": 0.0}
+FIELD_TRUTH = {"confirmed": 1.0, "leaking": 1.0, "no_well": 0.0}  # inaccessible: no label
+REPORT_LINE = {
+    "confirmed": "Field report: well found",
+    "leaking": "Field report: well found leaking",
+    "no_well": "Field report: no well found",
+    "inaccessible": "Field report: crew could not get access",
+}
+N_MOVES = 10  # biggest rank moves kept in the "what changed" summary
 
 
 class RefitService(Protocol):
@@ -86,6 +94,11 @@ def refit(session: Session) -> None:
         log.info("refit: no pipeline run yet")
         return
     scores = session.scalars(select(CandidateScore).where(CandidateScore.run_id == base)).all()
+    prev_run = latest_scored_run(session)  # what the app showed before this refit
+    prev = {
+        s.cand_id: s
+        for s in session.scalars(select(CandidateScore).where(CandidateScore.run_id == prev_run))
+    }
     known = set(session.scalars(select(Candidate.cand_id).where(Candidate.kind == "known_orphan")))
     truth: dict[str, float] = {}  # latest report per site wins
     outcome_of: dict[str, str] = {}
@@ -135,11 +148,15 @@ def refit(session: Session) -> None:
     }
     danger = np.array([cands[s.cand_id].danger or 0.0 for s in scores])
     risk = new_p * (RISK_FLOOR + (1 - RISK_FLOOR) * danger)
+    new_rank = {scores[i].cand_id: r for r, i in enumerate(np.argsort(-risk), 1)}
+    p_now = {s.cand_id: float(new_p[i]) for i, s in enumerate(scores)}
+    summary, moves = explain(prev, new_rank, p_now, outcome_of, len(labelled), head_trained)
     run = ModelRun(
         kind="refit",
+        notes=summary,
         model_versions={"base_run": str(base), "prior_labels": PRIOR_LABELS},
         metrics={"n_labels": len(truth), "n_with_vectors": len(labelled),
-                 "head_trained": head_trained, "skipped_no_vector": skipped},
+                 "head_trained": head_trained, "skipped_no_vector": skipped, "changes": moves},
     )  # fmt: skip
     session.add(run)
     session.flush()
@@ -147,9 +164,8 @@ def refit(session: Session) -> None:
         s = scores[i]
         # keep the "NN% likely a well" line in step with the new probability
         reasons = [re.sub(r"^\d+% likely", f"{new_p[i]:.0%} likely", r) for r in s.reasons]
-        if s.cand_id in truth:
-            reasons.insert(0, "Field report: well confirmed" if truth[s.cand_id] else
-                           "Field report: no well found")  # fmt: skip
+        if s.cand_id in outcome_of:
+            reasons.insert(0, REPORT_LINE[outcome_of[s.cand_id]])
         c = cands[s.cand_id]
         action = recommend(c.kind, float(new_p[i]), c.danger, outcome_of.get(s.cand_id),
                            c.in_mined_area)  # fmt: skip
@@ -159,6 +175,55 @@ def refit(session: Session) -> None:
         )  # fmt: skip
     session.commit()
     log.info("refit %s: %d labels, head trained: %s", run.run_id, len(truth), head_trained)
+
+
+def explain(
+    prev: dict[str, CandidateScore],
+    new_rank: dict[str, int],
+    new_p: dict[str, float],
+    outcome_of: dict[str, str],
+    n_trained: int,
+    head_trained: bool,
+) -> tuple[str, list[dict[str, object]]]:
+    """Plain-English summary of this refit and the sites that moved most."""
+    counts = {o: list(outcome_of.values()).count(o) for o in REPORT_LINE}
+    names = {"confirmed": "found", "leaking": "leaking", "no_well": "no well",
+             "inaccessible": "no access"}  # fmt: skip
+    parts = [f"{n} {names[o]}" for o, n in counts.items() if n]
+    text_ = f"Re-ranked with {len(outcome_of)} field report(s) ({', '.join(parts) or 'none'})."
+    if counts["inaccessible"]:
+        text_ += " Sites the crew could not reach were not used as labels."
+    if head_trained:
+        text_ += (
+            f" The model retrained on {n_trained} found/no-well results, so unvisited sites"
+            " that look like the found ones moved up and look-alikes of the empty ones"
+            " moved down."
+        )
+    else:
+        text_ += (
+            f" Only the reported sites changed: the model retrains once it has at least"
+            f" {MIN_LABELS} found/no-well results with both outcomes."
+        )
+    moves = []
+    for cand_id, rank in new_rank.items():
+        old = prev.get(cand_id)
+        if old is None or old.rank == rank:
+            continue
+        if cand_id in outcome_of:
+            why = REPORT_LINE[outcome_of[cand_id]]
+        elif abs(new_p[cand_id] - old.probability) >= 0.01:
+            why = "Looks like sites crews " + (
+                "found wells at" if new_p[cand_id] > old.probability else "found empty"
+            )
+        else:
+            why = "Other sites moved past it"
+        moves.append({"cand_id": cand_id, "old_rank": old.rank, "new_rank": rank,
+                      "old_probability": round(old.probability, 3),
+                      "new_probability": round(new_p[cand_id], 3), "why": why})  # fmt: skip
+    up = sum(m["new_rank"] < m["old_rank"] for m in moves)  # type: ignore[operator]
+    text_ += f" {up} site(s) moved up and {len(moves) - up} moved down."
+    moves.sort(key=lambda m: -abs(m["new_rank"] - m["old_rank"]))  # type: ignore[operator]
+    return text_, moves[:N_MOVES]
 
 
 _service: RefitService | None = None

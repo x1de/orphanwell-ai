@@ -293,6 +293,7 @@
           "outcome": {
             "enum": [
               "confirmed",
+              "leaking",
               "no_well",
               "inaccessible"
             ],
@@ -426,6 +427,44 @@
         "title": "Point",
         "type": "object"
       },
+      "RankMove": {
+        "properties": {
+          "cand_id": {
+            "title": "Cand Id",
+            "type": "string"
+          },
+          "new_probability": {
+            "title": "New Probability",
+            "type": "number"
+          },
+          "new_rank": {
+            "title": "New Rank",
+            "type": "integer"
+          },
+          "old_probability": {
+            "title": "Old Probability",
+            "type": "number"
+          },
+          "old_rank": {
+            "title": "Old Rank",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cand_id",
+          "old_rank",
+          "new_rank",
+          "old_probability",
+          "new_probability",
+          "why"
+        ],
+        "title": "RankMove",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "reviewer",
@@ -433,6 +472,53 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "RunSummary": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "moves": {
+            "description": "Sites that moved most in rank",
+            "items": {
+              "$ref": "#/components/schemas/RankMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain-English account of what changed",
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "run_id",
+          "kind",
+          "started_at",
+          "summary",
+          "moves"
+        ],
+        "title": "RunSummary",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {
@@ -803,6 +889,28 @@
         "summary": "Plan",
         "tags": [
           "plan"
+        ]
+      }
+    },
+    "/runs/latest": {
+      "get": {
+        "description": "The run the app is showing, with what changed if it was a refit.",
+        "operationId": "latest_run_runs_latest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Latest Run",
+        "tags": [
+          "feedback"
         ]
       }
     }

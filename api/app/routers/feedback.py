@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.auth import Role, get_role
 from app.db import get_session
-from app.models import AuditLog, Candidate, Feedback
+from app.models import AuditLog, Candidate, Feedback, ModelRun
+from app.queries import latest_scored_run
 from app.refit import RefitService, get_refit_service
-from app.schemas import FeedbackIn, FeedbackOut
+from app.schemas import FeedbackIn, FeedbackOut, RankMove, RunSummary
 
 router = APIRouter(tags=["feedback"])
 
@@ -40,3 +41,19 @@ def post_feedback(
     session.commit()
     background.add_task(refit.request_refit)
     return FeedbackOut(feedback_id=fb.feedback_id, created_at=fb.created_at, refit_queued=True)
+
+
+@router.get("/runs/latest", response_model=RunSummary)
+def latest_run(session: Annotated[Session, Depends(get_session)]) -> RunSummary:
+    """The run the app is showing, with what changed if it was a refit."""
+    run_id = latest_scored_run(session)
+    run = session.get(ModelRun, run_id) if run_id else None
+    if run is None:
+        raise HTTPException(404, "no scored run yet")
+    return RunSummary(
+        run_id=run.run_id,
+        kind=run.kind,
+        started_at=run.started_at,
+        summary=run.notes if run.kind == "refit" else None,
+        moves=[RankMove(**m) for m in run.metrics.get("changes", [])],
+    )
