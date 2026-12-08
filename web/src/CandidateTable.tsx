@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-table'
 import { useEffect, useRef } from 'react'
 import { type Candidate, fmtM, KINDS } from './kinds'
+import { SHAPES } from './shapes'
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -23,10 +24,11 @@ const columns: ColumnDef<typeof features, Candidate>[] = [
     header: 'Kind',
     accessorFn: (c) => c.properties.kind,
     cell: ({ getValue }) => {
-      const k = KINDS[getValue() as Candidate['properties']['kind']]
+      const kind = getValue() as Candidate['properties']['kind']
       return (
         <span className="kind">
-          <i style={{ background: k.color }} aria-hidden /> {k.label}
+          <span className={`shape ${SHAPES[kind]}`} style={{ color: KINDS[kind].color }} />{' '}
+          {KINDS[kind].label}
         </span>
       )
     },
@@ -74,7 +76,7 @@ export function CandidateTable({ rows, selectedId, onSelect }: Props) {
   }, [selectedId])
 
   return (
-    <table className="ranked">
+    <table className="ranked" aria-label="Ranked candidates">
       <thead>
         {table.getHeaderGroups().map((g) => (
           <tr key={g.id}>
@@ -100,8 +102,20 @@ export function CandidateTable({ rows, selectedId, onSelect }: Props) {
           <tr
             key={row.id}
             data-id={row.id}
+            tabIndex={0}
             aria-selected={row.id === selectedId}
             onClick={() => onSelect(row.id)}
+            onKeyDown={(e) => {
+              const go = (el: Element | null | undefined) => {
+                if (!(el instanceof HTMLElement)) return
+                e.preventDefault()
+                el.focus()
+                onSelect(el.dataset.id!)
+              }
+              if (e.key === 'Enter' || e.key === ' ') go(e.currentTarget)
+              if (e.key === 'ArrowDown') go(e.currentTarget.nextElementSibling)
+              if (e.key === 'ArrowUp') go(e.currentTarget.previousElementSibling)
+            }}
           >
             {row.getAllCells().map((cell) => (
               <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
