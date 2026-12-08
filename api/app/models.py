@@ -75,6 +75,7 @@ class CandidateScore(Base):
     risk_score: Mapped[float] = mapped_column(Float, nullable=False)
     rank: Mapped[int] = mapped_column(Integer, nullable=False)
     reasons: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    action: Mapped[str | None] = mapped_column(String)  # app.actions.Action
 
 
 class CandidateFeature(Base):

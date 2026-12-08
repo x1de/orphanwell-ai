@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy import Select, exists, func, select
 from sqlalchemy.orm import Session
 
+from app.actions import LABELS, expected_cost
 from app.models import Candidate, CandidateScore, ModelRun
 from app.schemas import CandidateFeature, CandidateProperties, Point
 
@@ -44,5 +45,10 @@ def to_feature(cand: Candidate, score: CandidateScore, lon: float, lat: float) -
             dist_stream_m=cand.dist_stream_m,
             danger=cand.danger,
             in_mined_area=cand.in_mined_area,
+            action=score.action,
+            action_label=LABELS[score.action] if score.action else None,
+            expected_cost_usd=expected_cost(score.action, score.probability)
+            if score.action
+            else None,
         ),
     )

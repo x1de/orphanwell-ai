@@ -18,6 +18,7 @@ from sklearn.preprocessing import StandardScaler
 from sqlalchemy import exists, select, text
 from sqlalchemy.orm import Session
 
+from app.actions import recommend
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Candidate, CandidateFeature, CandidateScore, Feedback, ModelRun
@@ -87,9 +88,11 @@ def refit(session: Session) -> None:
     scores = session.scalars(select(CandidateScore).where(CandidateScore.run_id == base)).all()
     known = set(session.scalars(select(Candidate.cand_id).where(Candidate.kind == "known_orphan")))
     truth: dict[str, float] = {}  # latest report per site wins
+    outcome_of: dict[str, str] = {}
     for cand_id, outcome in session.execute(
         select(Feedback.cand_id, Feedback.outcome).order_by(Feedback.created_at)
     ):
+        outcome_of[cand_id] = outcome
         if outcome in FIELD_TRUTH:
             truth[cand_id] = FIELD_TRUTH[outcome]
     # Vectors from the base run only: each run's U-Net encoder (and so its feature space)
@@ -124,8 +127,13 @@ def refit(session: Session) -> None:
         if s.cand_id in truth:
             new_p[i] = truth[s.cand_id]
 
-    danger_of = dict(session.execute(select(Candidate.cand_id, Candidate.danger)).all())
-    danger = np.array([danger_of.get(s.cand_id) or 0.0 for s in scores])
+    cands = {
+        c.cand_id: c
+        for c in session.scalars(
+            select(Candidate).where(Candidate.cand_id.in_([s.cand_id for s in scores]))
+        )
+    }
+    danger = np.array([cands[s.cand_id].danger or 0.0 for s in scores])
     risk = new_p * (RISK_FLOOR + (1 - RISK_FLOOR) * danger)
     run = ModelRun(
         kind="refit",
@@ -142,9 +150,12 @@ def refit(session: Session) -> None:
         if s.cand_id in truth:
             reasons.insert(0, "Field report: well confirmed" if truth[s.cand_id] else
                            "Field report: no well found")  # fmt: skip
+        c = cands[s.cand_id]
+        action = recommend(c.kind, float(new_p[i]), c.danger, outcome_of.get(s.cand_id),
+                           c.in_mined_area)  # fmt: skip
         session.add(
             CandidateScore(run_id=run.run_id, cand_id=s.cand_id, probability=float(new_p[i]),
-                           risk_score=float(risk[i]), rank=rank, reasons=reasons)
+                           risk_score=float(risk[i]), rank=rank, reasons=reasons, action=action)
         )  # fmt: skip
     session.commit()
     log.info("refit %s: %d labels, head trained: %s", run.run_id, len(truth), head_trained)

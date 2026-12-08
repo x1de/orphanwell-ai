@@ -1,6 +1,6 @@
 import json
 
-from app.schemas import CandidateCollection, CandidateDetail, FeedbackOut
+from app.schemas import CandidateCollection, CandidateDetail, FeedbackOut, Plan
 from app.seed import seed
 
 
@@ -47,3 +47,9 @@ def test_reload_keeps_ids_of_moved_detections(client, tmp_path):
     assert sorted(f["id"] for f in after) == sorted(
         f["id"] for f in before if f["properties"]["kind"] != "known_orphan"
     )
+
+
+def test_plan_stays_in_budget(client):
+    body = Plan.model_validate(client.get("/plan", params={"budget_usd": 250_000}).json())
+    assert 0 < body.spent_usd <= 250_000
+    assert body.risk_covered <= body.risk_total
