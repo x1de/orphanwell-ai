@@ -47,8 +47,54 @@ export function useFeedback(role: Role) {
       if (error) throw new Error(JSON.stringify(error))
       return data
     },
-    // The refit re-scores candidates, so the list and the ranks can change.
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['candidates'] }),
+    // The refit re-scores candidates, so everything ranked can change. The API waits a
+    // few seconds to batch presses before refitting, so refresh now and again after.
+    onSuccess: () => {
+      const refresh = () =>
+        ['candidates', 'candidate', 'plan', 'route', 'run'].forEach((k) =>
+          qc.invalidateQueries({ queryKey: [k] }),
+        )
+      refresh()
+      setTimeout(refresh, 7_000)
+    },
+  })
+}
+
+export function usePlan(budgetUsd: number) {
+  return useQuery({
+    queryKey: ['plan', budgetUsd],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/plan', {
+        params: { query: { budget_usd: budgetUsd } },
+      })
+      if (error) throw new Error(JSON.stringify(error))
+      return data
+    },
+    placeholderData: (previous) => previous,
+  })
+}
+
+export function useRoute(n: number) {
+  return useQuery({
+    queryKey: ['route', n],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/route', { params: { query: { n } } })
+      if (error) throw new Error(JSON.stringify(error))
+      return data
+    },
+  })
+}
+
+/** The run the app shows; a refit carries a plain-English "what changed". */
+export function useLatestRun() {
+  return useQuery({
+    queryKey: ['run'],
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/runs/latest')
+      if (response.status === 404) return null
+      if (error) throw new Error(JSON.stringify(error))
+      return data
+    },
   })
 }
 

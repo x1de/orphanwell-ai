@@ -8,7 +8,7 @@ import {
   useTable,
 } from '@tanstack/react-table'
 import { useEffect, useRef } from 'react'
-import { type Candidate, fmtM, KINDS } from './kinds'
+import { ACTION_SHORT, type Candidate, fmtM, KINDS } from './kinds'
 import { SHAPES } from './shapes'
 
 const features = tableFeatures({
@@ -44,6 +44,15 @@ const columns: ColumnDef<typeof features, Candidate>[] = [
     header: 'P(well)',
     accessorFn: (c) => c.properties.probability,
     cell: ({ getValue }) => `${Math.round((getValue() as number) * 100)}%`,
+  },
+  {
+    id: 'action',
+    header: 'Next step',
+    accessorFn: (c) => c.properties.action ?? '',
+    cell: ({ getValue }) => {
+      const a = getValue() as string
+      return <span className={`action ${a}`}>{ACTION_SHORT[a] ?? '–'}</span>
+    },
   },
   {
     id: 'water',

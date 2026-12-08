@@ -14,3 +14,21 @@ export const KINDS: Record<Kind, { label: string; color: string }> = {
 }
 
 export const fmtM = (m: number | null) => (m == null ? '–' : `${Math.round(m)} m`)
+
+const usd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+})
+export const fmtUSD = (n: number | null | undefined) => (n == null ? '–' : usd.format(n))
+
+/** Short labels for the table; the API sends the long label with each site. */
+export const ACTION_SHORT: Record<string, string> = {
+  plug_urgent: 'Plug now',
+  methane_test: 'Methane test',
+  plug: 'Plug',
+  ground_visit: 'Ground visit',
+  drone_check: 'Drone check',
+  landowner: 'Landowner',
+  none: 'None',
+}
