@@ -37,6 +37,7 @@ HALF = 32  # 64 px patch
 POS_M, NEG_M = 15, 40
 TRAIN_PER_CHIP = 12  # strongest candidates per train chip: the look-alikes to learn
 RADII = (15, 30, 50)
+BUILDING_M, BUILDING_FACTOR = 30, 0.3  # flat yards look like pads; val top-100 50% -> 54%
 TOP_K = (25, 50, 100, 200, 500)
 
 
@@ -76,6 +77,16 @@ def score_candidates(model, x: np.ndarray, rc: np.ndarray, device: str) -> np.nd
     for i in range(0, len(rc), 8192):
         out.append(predict(model, np.stack([crop(x, r, c) for r, c in rc[i : i + 8192]]), device))
     return np.concatenate(out)
+
+
+def near_buildings(x: np.ndarray, y: np.ndarray, crs) -> np.ndarray:
+    """True where a point is within BUILDING_M of a building outline."""
+    walls = gpd.read_parquet(DATA / "raw" / "buildings.parquet").to_crs(crs).boundary
+    pts = gpd.points_from_xy(x, y, crs=crs)
+    hit = walls.sindex.query(pts, predicate="dwithin", distance=BUILDING_M)[0]
+    out = np.zeros(len(pts), bool)
+    out[hit] = True
+    return out
 
 
 def well_points(crs) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

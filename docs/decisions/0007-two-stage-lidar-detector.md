@@ -32,11 +32,15 @@ wells, with DEP coordinates off by a mean of 12 m and up to 75 m.
    - positives: candidates within 15 m of a DEP well, and the wells themselves;
    - negatives: candidates and random points more than 40 m from any DEP record;
    - ignored: anything in between, and wells on shared placeholder coordinates.
-3. **Scoring.** Detections are merged across overlapping chips, each well location
+3. **Buildings.** A detection within 30 m of a building outline keeps 0.3 of its
+   verifier score: flat yards look like pads. On validation this raised top-100 precision
+   at 30 m from 50% to 54%. Rotated second looks and a boost for spots near other strong
+   spots gave nothing and were dropped.
+4. **Scoring.** Detections are merged across overlapping chips, each well location
    counts once, and results are reported at 15, 30 and 50 m, each with chance (the share
    of the area within r of a well). `eval/evaluate.py` does the same on the test block,
    with the U-Net and logistic baseline alongside.
-4. **Ranking.** `lidar/scan.py` writes two-stage detections (verifier prob >= 0.7) to
+5. **Ranking.** `lidar/scan.py` writes two-stage detections (verifier prob >= 0.7) to
    `peaks.parquet`, so the stacker and ranker use them. The U-Net heatmap and encoder
    vectors stay for the refit and the known-orphan lookup.
 

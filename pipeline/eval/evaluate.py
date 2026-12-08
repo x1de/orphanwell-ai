@@ -27,7 +27,7 @@ from common.crs import local_utm
 from lidar.chips import NOT_DRILLED
 from lidar.metrics import baseline_heatmap, find_peaks, ranked_hits
 from lidar.pad import pad_candidates
-from lidar.verify import Verifier, score_candidates
+from lidar.verify import BUILDING_FACTOR, Verifier, near_buildings, score_candidates
 from rank.ranker import AML_POINT_M, MIN_PROB
 from rank.stack import LABEL_M, logit
 from rasterio.features import geometry_mask
@@ -120,6 +120,8 @@ def lidar_detector(area, wells: gpd.GeoDataFrame) -> dict:
             keep = inside[rc[:, 0], rc[:, 1]] & (x[0][ci[:, 0], ci[:, 1]] > 0)
             cand, rc = cand[keep], rc[keep]  # in the block and not on nodata
             prob = score_candidates(verifier, x, cand, device)
+            xs, ys = rasterio.transform.xy(t, rc[:, 0], rc[:, 1])
+            prob[near_buildings(np.asarray(xs), np.asarray(ys), hs.crs)] *= BUILDING_FACTOR
             order = np.argsort(-prob)
             peaks["two_stage"].append(np.column_stack([rc, prob]).astype(np.float32)[order])
 

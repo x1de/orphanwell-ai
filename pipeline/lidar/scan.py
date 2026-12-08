@@ -25,7 +25,7 @@ from rasterio.windows import Window
 
 from lidar.pad import pad_candidates
 from lidar.train import build_model, normalise
-from lidar.verify import Verifier, score_candidates
+from lidar.verify import BUILDING_FACTOR, Verifier, near_buildings, score_candidates
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = DATA / "lidar"
@@ -98,10 +98,12 @@ def main(argv: list[str] | None = None) -> None:
     for i, path in enumerate(tiles, 1):
         heat, feats, transform = scan_tile(model, path, device)
         with rasterio.open(path) as ds:
-            x = ds.read()
+            x, tile_crs = ds.read(), ds.crs
         cand = pad_candidates(x)
         cand = cand[x[0][cand[:, 0].astype(int), cand[:, 1].astype(int)] > 0]  # not nodata
         prob = score_candidates(verifier, x, cand[:, :2], device)
+        xs, ys = rasterio.transform.xy(transform, cand[:, 0].astype(int), cand[:, 1].astype(int))
+        prob[near_buildings(np.asarray(xs), np.asarray(ys), tile_crs)] *= BUILDING_FACTOR
         cand, prob = cand[prob >= MIN_VERIFIED], prob[prob >= MIN_VERIFIED]
         rec = records(cand[:, :2], heat, feats, transform)
         peaks.append(rec.assign(unet_prob=rec["prob"], prob=prob, pad=cand[:, 2], tile=path.stem))
