@@ -153,12 +153,16 @@ def refit(session: Session) -> None:
     verdicts = latest_verdicts(session)
     agent_line = {
         c: f"Agent check: may be a {v.lookalike.replace('_', ' ')}. {v.reason}"
-        if v.verdict == "demote"
+        if v.verdict == "demote" and c not in known
         else f"Agent check: consistent with a well. {v.reason}"
         for c, v in verdicts.items()
         if c not in outcome_of
     }
-    demoted = {c for c, v in verdicts.items() if v.verdict == "demote" and c not in outcome_of}
+    demoted = {
+        c
+        for c, v in verdicts.items()
+        if v.verdict == "demote" and c not in outcome_of and c not in known
+    }
     risk = risk * np.array([DEMOTE_FACTOR if s.cand_id in demoted else 1.0 for s in scores])
     new_rank = {scores[i].cand_id: r for r, i in enumerate(np.argsort(-risk), 1)}
     p_now = {s.cand_id: float(new_p[i]) for i, s in enumerate(scores)}

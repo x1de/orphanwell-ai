@@ -3,12 +3,12 @@
     uv run --group claude python -m triage.agent              # top 25 from the API on :8000
     uv run --group claude python -m triage.agent --top 40 --api http://localhost:8000
 
-For each detected site (DEP-listed orphan wells are already documented, so skipped) it
-gives Claude the site's facts and two tools: look at the old map crop and the LiDAR
-hillshade, and list what is nearby (DEP well records, buildings, roads, streams, water
-wells, mine features). Claude returns a Verdict: keep, or demote with the look-alike it
-suspects, plus a draft DEP inspection work order. Verdicts are POSTed to the API, which
-halves a demoted site's risk at the next refit. The agent can never delete a site or
+For each of the top sites it gives Claude the site's facts and two tools: look at the
+old map crop and the LiDAR hillshade, and list what is nearby (DEP well records,
+buildings, roads, streams, water wells, mine features). Claude returns a Verdict: keep,
+or demote with the look-alike it suspects, plus a draft DEP inspection work order.
+Verdicts are POSTed to the API, which halves a demoted detection's risk at the next
+refit; DEP-listed wells only get the work order. The agent can never delete a site or
 raise one, and a field report always overrides it (ADR 0009).
 
 Needs ANTHROPIC_API_KEY (or `ant auth login`), data/raw/, data/maps/sheets.parquet and
@@ -52,7 +52,8 @@ Look at the evidence with your tools, then decide:
   (DEP coordinates are often 10-75 m off).
 Demote only when you can name a concrete reason you saw. A flat pad in the woods with
 no other explanation is a keep. You cannot delete sites, and a crew's report always
-overrides you, so when unsure, keep.
+overrides you, so when unsure, keep. If the site's kind is known_orphan, it is on DEP's
+orphan list: keep it and focus on the work order.
 
 Then draft a short inspection work order for the crew: how to get there (nearest road
 and direction), what to bring, what to check on site, and any safety note. Use plain
@@ -241,7 +242,7 @@ def main() -> None:
     ap.add_argument("--top", type=int, default=25)
     args = ap.parse_args()
     fc = requests.get(f"{args.api}/candidates", params={"limit": 10_000}, timeout=60).json()
-    sites = [f for f in fc["features"] if f["properties"]["kind"] != "known_orphan"]
+    sites = fc["features"]
     ctx, client = Context(), anthropic.Anthropic()
     verdicts = []
     for f in sites[: args.top]:
