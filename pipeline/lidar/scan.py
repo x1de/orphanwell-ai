@@ -1,6 +1,6 @@
 """Scan every terrain tile with the U-Net and the two-stage detector (Colab GPU).
 
-    python -m lidar.scan [--model data/lidar/unet.pt] [--verifier data/lidar/verifier.pt]
+    python -m lidar.scan [--model data/lidar/unet.pt]    # after lidar.verify
 
 Writes, under data/lidar/:
   heat/<tile>.tif     uint8 U-Net heatmap COG (probability x 255), native UTM
@@ -25,7 +25,7 @@ from rasterio.windows import Window
 
 from lidar.pad import pad_candidates
 from lidar.train import build_model, normalise
-from lidar.verify import BUILDING_FACTOR, Verifier, near_buildings, score_candidates
+from lidar.verify import BUILDING_FACTOR, load_verifiers, near_buildings, score_candidates
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = DATA / "lidar"
@@ -82,13 +82,11 @@ def records(rc: np.ndarray, heat, feats, transform) -> pd.DataFrame:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, default=OUT / "unet.pt")
-    ap.add_argument("--verifier", type=Path, default=OUT / "verifier.pt")
     args = ap.parse_args(argv)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = build_model(None).to(device).eval()
     model.load_state_dict(torch.load(args.model, map_location=device))
-    verifier = Verifier(None).to(device)
-    verifier.load_state_dict(torch.load(args.verifier, map_location=device))
+    verifiers = load_verifiers(device)
     (OUT / "heat").mkdir(parents=True, exist_ok=True)
 
     wells = gpd.read_parquet(DATA / "raw" / "dep_wells.parquet")
@@ -101,7 +99,7 @@ def main(argv: list[str] | None = None) -> None:
             x, tile_crs = ds.read(), ds.crs
         cand = pad_candidates(x)
         cand = cand[x[0][cand[:, 0].astype(int), cand[:, 1].astype(int)] > 0]  # not nodata
-        prob = score_candidates(verifier, x, cand[:, :2], device)
+        prob = score_candidates(verifiers, x, cand[:, :2], device)
         xs, ys = rasterio.transform.xy(transform, cand[:, 0].astype(int), cand[:, 1].astype(int))
         prob[near_buildings(np.asarray(xs), np.asarray(ys), tile_crs)] *= BUILDING_FACTOR
         cand, prob = cand[prob >= MIN_VERIFIED], prob[prob >= MIN_VERIFIED]

@@ -27,7 +27,7 @@ from common.crs import local_utm
 from lidar.chips import NOT_DRILLED
 from lidar.metrics import baseline_heatmap, find_peaks, ranked_hits
 from lidar.pad import pad_candidates
-from lidar.verify import BUILDING_FACTOR, Verifier, near_buildings, score_candidates
+from lidar.verify import BUILDING_FACTOR, load_verifiers, near_buildings, score_candidates
 from rank.ranker import AML_POINT_M, MIN_PROB
 from rank.stack import LABEL_M, logit
 from rasterio.features import geometry_mask
@@ -75,8 +75,7 @@ def lidar_detector(area, wells: gpd.GeoDataFrame) -> dict:
     a well, which is the precision random points would get."""
     baseline = pickle.loads((DATA / "lidar" / "baseline.pkl").read_bytes())
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    verifier = Verifier(None).to(device)
-    verifier.load_state_dict(torch.load(DATA / "lidar" / "verifier.pt", map_location=device))
+    verifiers = load_verifiers(device)
     peaks = {"two_stage": [], "unet": [], "baseline": []}
     truths, near, n_px = [], {r: 0 for r in (15, *RADII_M)}, 0
     for heat_path in sorted((DATA / "lidar" / "heat").glob("*.tif")):
@@ -119,7 +118,7 @@ def lidar_detector(area, wells: gpd.GeoDataFrame) -> dict:
             ci = cand.astype(int)
             keep = inside[rc[:, 0], rc[:, 1]] & (x[0][ci[:, 0], ci[:, 1]] > 0)
             cand, rc = cand[keep], rc[keep]  # in the block and not on nodata
-            prob = score_candidates(verifier, x, cand, device)
+            prob = score_candidates(verifiers, x, cand, device)
             xs, ys = rasterio.transform.xy(t, rc[:, 0], rc[:, 1])
             prob[near_buildings(np.asarray(xs), np.asarray(ys), hs.crs)] *= BUILDING_FACTOR
             order = np.argsort(-prob)

@@ -27,8 +27,10 @@ wells, with DEP coordinates off by a mean of 12 m and up to 75 m.
 ## Decision
 1. **Stage one: `lidar/pad.py`.** No training. Mean slope in an 8-14 m ring minus mean
    slope in a 4 m disc; local maxima 15 m apart with score >= 0.03.
-2. **Stage two: `lidar/verify.py`.** The U-Net's ResNet-34 encoder plus a linear head
-   scores a 64 m patch around each candidate. It is trained on train-block chips only:
+2. **Stage two: `lidar/verify.py`.** Two verifiers score each candidate and their
+   probabilities are averaged. Each is the U-Net's ResNet-34 encoder plus a linear head.
+   One sees 64 m around the spot at 1 m (the pad's shape); the other sees 128 m at 2 m
+   (the track leading in). It is trained on train-block chips only:
    - positives: candidates within 15 m of a DEP well, and the wells themselves;
    - negatives: candidates and random points more than 40 m from any DEP record;
    - ignored: anything in between, and wells on shared placeholder coordinates.
@@ -51,11 +53,16 @@ wells, with DEP coordinates off by a mean of 12 m and up to 75 m.
 | Logistic baseline, 30 m | 4% | 8% | 5% | 0.050 | 0.87 |
 | U-Net, 30 m | 4% | 11% | 11% | 0.057 | 1.00 |
 | Pad filter alone, 30 m | 24% | 21% | 12% | 0.051 | 0.87 |
-| **Pad + verifier, 30 m** | **48%** | **44%** | **40%** | **0.141** | 0.86 |
-| Pad + verifier, 50 m (chance 15%) | 76% | 60% | 52% | 0.253 | 0.96 |
-| Pad + verifier, 15 m (chance 1.5%) | 28% | 25% | 25% | 0.045 | 0.48 |
+| Pad + 64 m verifier, 30 m | 48% | 44% | 40% | 0.141 | 0.86 |
+| Pad + 128 m verifier, 30 m | 60% | 44% | 37% | 0.129 | 0.86 |
+| **Pad + both verifiers, 30 m** | **52%** | **54%** | **44%** | **0.151** | 0.86 |
+| Pad + both verifiers, 50 m (chance 15%) | 68% | 67% | 56% | 0.242 | 0.96 |
+| Pad + both verifiers, 15 m (chance 1.5%) | 40% | 41% | 26% | 0.050 | 0.48 |
 
-These are from `python -m lidar.verify` on this branch. The prototype run behind the
+These are from the code on this branch, before the building down-weight. Averaging the
+two views helps most at 15 m (top-100 precision 25% -> 41%): the detections land closer
+to the well. On 256 m chips the 128 m view is shifted inward near chip edges, so its
+numbers here are a floor; full tiles in scan and eval give it its whole view. The prototype run behind the
 first report (same method, slightly different candidate cut-off) gave 68% / 50% / 39%
 and AP 0.152 at 30 m. The gap shows how much a top-100 figure moves between training
 runs: about +/-5 points, the sampling error on 100 spots.
@@ -68,7 +75,8 @@ yet say how many are undocumented wells; a blind review and field checks are nee
 ## Consequences
 - Precision at the top of the list is what the product shows users, and it rises about 4x over the U-Net.
   Recall stays capped by wells that have nothing to see at the surface.
-- The verifier trains in about 40 minutes on 4 CPU cores, so no GPU is needed for it.
+- The verifiers train in about 40 (64 m) and 60 (128 m) minutes on 4 CPU cores, so no
+  GPU is needed. Scoring a candidate costs two small forward passes.
 - The epoch count (3) was chosen with the val block in view, a light selection.
 - The U-Net stays as the comparison model and as the source of the refit vectors.
 - Next: fuse map-reader symbols as a second, independent source, and run a blind review
