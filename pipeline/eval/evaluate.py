@@ -7,7 +7,7 @@ the held-out test block. The only module allowed to read test-block labels.
 Needs data/lidar/{heat/,baseline.pkl}, data/rank/sites.parquet, data/out/
 candidates.geojson and data/raw/. Writes data/eval/metrics.json and figures.
 Map-reader metrics (symbol precision, map recall, readers compared, location error)
-live with the map reader in pipeline/maps.
+are in eval/maps.py.
 """
 
 import argparse
