@@ -25,8 +25,8 @@ def client() -> TestClient:
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE feedback, candidate_scores, candidate_features, model_runs, "
-                "candidates, audit_log"
+                "TRUNCATE triage_verdicts, feedback, candidate_scores, candidate_features, "
+                "model_runs, candidates, audit_log"
             )
         )
     seed(str(FIXTURE))

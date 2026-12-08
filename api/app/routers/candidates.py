@@ -11,8 +11,8 @@ from app.auth import Role, get_role
 from app.config import get_settings
 from app.db import get_session
 from app.models import AuditLog, Candidate, CandidateScore
-from app.queries import latest_scored_run, ranked_candidates, to_feature
-from app.schemas import CandidateCollection, CandidateDetail, CandidateKind
+from app.queries import latest_scored_run, latest_verdicts, ranked_candidates, to_feature
+from app.schemas import CandidateCollection, CandidateDetail, CandidateKind, TriageOut
 
 router = APIRouter(tags=["candidates"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -58,11 +58,13 @@ def get_candidate(cand_id: str, session: SessionDep, role: RoleDep) -> Candidate
     session.add(AuditLog(role=role, action="view", cand_id=cand_id))
     session.commit()
     feature = to_feature(*row)
+    verdict = latest_verdicts(session, [cand_id]).get(cand_id)
     base = get_settings().assets_base_url.rstrip("/")
     return CandidateDetail(
         **feature.model_dump(),
         map_crop_url=f"{base}/{cand_id}/map.png",
         lidar_chip_url=f"{base}/{cand_id}/lidar.png",
+        triage=TriageOut.model_validate(verdict, from_attributes=True) if verdict else None,
     )
 
 

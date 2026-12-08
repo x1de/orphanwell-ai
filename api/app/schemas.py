@@ -50,6 +50,7 @@ class CandidateCollection(BaseModel):
 class CandidateDetail(CandidateFeature):
     map_crop_url: str
     lidar_chip_url: str
+    triage: "TriageOut | None" = None
 
 
 class FeedbackIn(BaseModel):
@@ -93,3 +94,39 @@ class RunSummary(BaseModel):
     started_at: datetime
     summary: str | None = Field(description="Plain-English account of what changed")
     moves: list[RankMove] = Field(description="Sites that moved most in rank")
+
+
+class WorkOrder(BaseModel):
+    access: str
+    bring: list[str]
+    check: list[str]
+    safety: str
+
+
+class TriageIn(BaseModel):
+    cand_id: str
+    verdict: Literal["keep", "demote"]
+    lookalike: str
+    confidence: Literal["low", "medium", "high"]
+    reason: str
+    work_order: WorkOrder
+    model: str
+
+
+class TriageOut(TriageIn):
+    created_at: datetime
+
+
+class RouteStop(BaseModel):
+    order: int
+    leg_km: float = Field(description="Straight-line km from the previous stop")
+    site: CandidateFeature
+    work_order: WorkOrder | None
+
+
+class Route(BaseModel):
+    total_km: float = Field(description="Straight-line km; roads add roughly a third")
+    stops: list[RouteStop]
+
+
+CandidateDetail.model_rebuild()
