@@ -40,7 +40,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = DATA / "rank"
 MERGE_M = 30
-LABEL_M = 50  # registry match cutoff; replace with Soham's measured cutoff when ready
+CUTOFF = DATA / "maps" / "symbols_cutoff.json"  # from maps.match on the U-Net symbols
+LABEL_M = json.loads(CUTOFF.read_text())["cutoff_m"] if CUTOFF.exists() else 50  # ADR 0006
 HEAT_RADIUS_M = 15
 FEATURES = ["lidar_logit", "map_conf", "n_editions", "has_map"]
 
