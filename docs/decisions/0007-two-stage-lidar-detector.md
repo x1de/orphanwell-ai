@@ -46,17 +46,23 @@ wells, with DEP coordinates off by a mean of 12 m and up to 75 m.
 | Chance, 30 m | 6% | 6% | 6% | | |
 | Logistic baseline, 30 m | 4% | 8% | 5% | 0.050 | 0.87 |
 | U-Net, 30 m | 4% | 11% | 11% | 0.057 | 1.00 |
-| Pad filter alone, 30 m | 24% | 21% | 12% | 0.054 | 0.95 |
-| **Pad + verifier, 30 m** | **68%** | **50%** | **39%** | **0.152** | 0.82 |
-| Pad + verifier, 15 m (chance 1.5%) | 32% | 24% | 25% | 0.048 | 0.44 |
+| Pad filter alone, 30 m | 24% | 21% | 12% | 0.051 | 0.87 |
+| **Pad + verifier, 30 m** | **48%** | **44%** | **40%** | **0.141** | 0.86 |
+| Pad + verifier, 50 m (chance 15%) | 76% | 60% | 52% | 0.253 | 0.96 |
+| Pad + verifier, 15 m (chance 1.5%) | 28% | 25% | 25% | 0.045 | 0.48 |
 
-Of the top 200 detections, 102 have no DEP well within 30 m. Of those 102, 38% are
+These are from `python -m lidar.verify` on this branch. The prototype run behind the
+first report (same method, slightly different candidate cut-off) gave 68% / 50% / 39%
+and AP 0.152 at 30 m. The gap shows how much a top-100 figure moves between training
+runs: about +/-5 points, the sampling error on 100 spots.
+
+In the prototype run, of the top 200 detections, 102 have no DEP well within 30 m. Of those 102, 38% are
 30-60 m from a DEP record (coordinate error) and 38% are more than 100 m from any record.
 Image grids of both groups look alike: pads at the ends of lease-road spurs. We cannot
 yet say how many are undocumented wells; a blind review and field checks are needed.
 
 ## Consequences
-- Precision at the top of the list is what the product shows users, and it rises 4.5x.
+- Precision at the top of the list is what the product shows users, and it rises about 4x over the U-Net.
   Recall stays capped by wells that have nothing to see at the surface.
 - The verifier trains in about 40 minutes on 4 CPU cores, so no GPU is needed for it.
 - The epoch count (3) was chosen with the val block in view, a light selection.
