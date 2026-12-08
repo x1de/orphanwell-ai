@@ -103,7 +103,7 @@ def predict(model: nn.Module, patches: np.ndarray, device: str, batch: int = 512
     with torch.no_grad(), torch.autocast(device, enabled=device == "cuda"):
         for i in range(0, len(patches), batch):
             xb = torch.from_numpy(np.ascontiguousarray(patches[i : i + batch])).to(device)
-            out.append(torch.sigmoid(model(xb)).float().cpu().numpy())
+            out.append(torch.sigmoid(model(xb).float()).cpu().numpy())
     return np.concatenate(out) if out else np.zeros(0, np.float32)
 
 
