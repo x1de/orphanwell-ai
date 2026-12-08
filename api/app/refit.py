@@ -24,7 +24,7 @@ from app.models import Candidate, CandidateFeature, CandidateScore, Feedback, Mo
 
 log = logging.getLogger(__name__)
 REFIT_LOCK_ID = 42_001
-EVIDENCE_WEIGHT = 0.1  # evidence share of the risk score (docs/decisions/0005)
+RISK_FLOOR = 0.1  # risk = P(well) x (FLOOR + (1 - FLOOR) x danger); same as the ranker, ADR 0007
 MIN_LABELS = 4  # field labels (with vectors, both outcomes) before the head is trained
 PRIOR_LABELS = 20  # shrink toward the pipeline: head weight = n / (n + PRIOR_LABELS)
 FIELD_TRUTH = {"confirmed": 1.0, "no_well": 0.0}
@@ -124,7 +124,9 @@ def refit(session: Session) -> None:
         if s.cand_id in truth:
             new_p[i] = truth[s.cand_id]
 
-    risk = np.array([s.risk_score for s in scores]) + EVIDENCE_WEIGHT * (new_p - base_p)
+    danger_of = dict(session.execute(select(Candidate.cand_id, Candidate.danger)).all())
+    danger = np.array([danger_of.get(s.cand_id) or 0.0 for s in scores])
+    risk = new_p * (RISK_FLOOR + (1 - RISK_FLOOR) * danger)
     run = ModelRun(
         kind="refit",
         model_versions={"base_run": str(base), "prior_labels": PRIOR_LABELS},

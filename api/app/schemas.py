@@ -23,6 +23,7 @@ class CandidateProperties(BaseModel):
     dist_water_well_m: float | None
     dist_building_m: float | None
     dist_stream_m: float | None
+    danger: float | None = Field(description="0-1: what a leak here would reach (ADR 0007)")
     in_mined_area: bool
 
 
