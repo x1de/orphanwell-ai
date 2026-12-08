@@ -18,6 +18,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+claude = [
+    "anthropic>=2.18.0",
+]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
