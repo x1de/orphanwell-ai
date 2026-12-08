@@ -79,11 +79,11 @@ def predict(model: nn.Module, patches: np.ndarray, device: str, batch: int = 512
     return np.concatenate(out) if out else np.zeros(0, np.float32)
 
 
-def load_verifiers(device: str) -> list[Verifier]:
-    """Every trained view, in VIEWS order."""
+def load_verifiers(device: str, tag: str = "") -> list[Verifier]:
+    """Every trained view, in VIEWS order; `tag` picks an experimental set."""
     out = []
     for view in VIEWS:
-        path = OUT / f"verifier_{view}.pt"
+        path = OUT / f"verifier_{view}{tag}.pt"
         if path.exists():
             m = Verifier(None, view).to(device)
             m.load_state_dict(torch.load(path, map_location=device))
@@ -209,6 +209,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--view", type=int, choices=VIEWS, default=64, help="metres seen")
+    ap.add_argument("--tag", default="", help="suffix for an experimental set, e.g. _e10")
     args = ap.parse_args(argv)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     rng = np.random.default_rng(0)
@@ -241,14 +242,14 @@ def main(argv: list[str] | None = None) -> None:
             sched.step()
             total += loss.item()
         print(f"epoch {epoch + 1}: loss {total / steps:.4f}")
-    torch.save(model.state_dict(), OUT / f"verifier_{args.view}.pt")
+    torch.save(model.state_dict(), OUT / f"verifier_{args.view}{args.tag}.pt")
 
     val = Chips(DATA / "chips" / "val.npz", augment=False)
     region = shapely.union_all([box(*b) for b in val.bounds])
     clean, stack, every = wells
     drilled = np.concatenate([clean, stack])
     truth = drilled[shapely.contains_xy(region, drilled[:, 0], drilled[:, 1])]
-    models = load_verifiers(device)
+    models = load_verifiers(device, args.tag)
     det = detections(models, val, device)
     metrics = {
         "views": [m.view for m in models],
@@ -256,7 +257,7 @@ def main(argv: list[str] | None = None) -> None:
         "pad_only": world_scores(det[np.argsort(-det[:, 3])], truth, region, drilled),
         "n_wells": len(truth),
     }
-    (OUT / "verifier.json").write_text(json.dumps(metrics, indent=1))
+    (OUT / f"verifier{args.tag}.json").write_text(json.dumps(metrics, indent=1))
     print(json.dumps(metrics, indent=1))
 
 
