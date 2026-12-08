@@ -59,8 +59,10 @@ STEP, HALO = 2048, 80  # full-tile scoring window; HALO > half a 128 m view + pa
 
 
 class Verifier(nn.Module):
-    """ResNet-34 encoder + linear head. head="gap" averages the final 2x2 map; "centre"
-    flattens it, so the head knows where in the patch a pad sits. init="unet" starts from
+    """ResNet-34 encoder + linear head. head="gap" averages the final 2x2 map. "centre"
+    also adds the mean of the inner 2x2 cells of layer3's 4x4 map, which sit over the
+    patch centre (layer4's 2x2 has no centre cell), so the head can tell a pad at the
+    candidate from one off to the side. init="unet" starts from
     the LiDAR U-Net's encoder, "imagenet" from ImageNet weights."""
 
     def __init__(self, view: int = 64, head: str = "gap", init: str = "unet", drop: float = 0):
@@ -71,11 +73,13 @@ class Verifier(nn.Module):
         if init == "unet" and (OUT / "unet.pt").exists():
             u.load_state_dict(torch.load(OUT / "unet.pt", map_location="cpu"))
         self.encoder, self.drop = u.encoder, nn.Dropout(drop)
-        self.head = nn.Linear(512 if head == "gap" else 2048, 1)
+        self.head = nn.Linear(512 if head == "gap" else 512 + 256, 1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        f = self.encoder(normalise(x))[-1]
-        f = f.mean((2, 3)) if self.head_kind == "gap" else f.flatten(1)
+        feats = self.encoder(normalise(x))
+        f = feats[-1].mean((2, 3))
+        if self.head_kind == "centre":
+            f = torch.cat([f, feats[-2][:, :, 1:3, 1:3].mean((2, 3))], 1)
         return self.head(self.drop(f))[:, 0]
 
 
@@ -350,7 +354,7 @@ def headline(s: dict) -> str:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--epochs", type=int, default=3, help="v2 at 128 m: use ~8 (fewer patches)")
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--view", type=int, choices=VIEWS, default=64, help="metres seen")
     ap.add_argument("--tag", default="", help="suffix for an experimental set, e.g. _e10")
@@ -381,9 +385,13 @@ def main(argv: list[str] | None = None) -> None:
         opt = torch.optim.AdamW(model.parameters(), args.lr, weight_decay=1e-4)
         batch, steps = 128, len(ys) // 128
         sched = torch.optim.lr_scheduler.OneCycleLR(opt, args.lr, total_steps=args.epochs * steps)
-        pos_weight = torch.tensor((ys == 0).sum() / (ys == 1).sum(), device=device)
-        loss_fn = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+        # Class balance as a per-sample weight, not BCE pos_weight: pos_weight also scales
+        # the 0.05 soft target on negatives and would pull them towards ~0.3.
+        n_pos, n_neg = int((ys == 1).sum()), int((ys == 0).sum())
+        print(f"{n_pos} positive, {n_neg} negative patches", flush=True)
+        loss_fn = nn.BCEWithLogitsLoss(reduction="none")
         target = np.where(ys == 1, 1.0, NEG_SMOOTH if args.v2 else 0.0).astype(np.float32)
+        weight = np.where(ys == 1, n_neg / n_pos, 1.0).astype(np.float32)
         best, best_ap = None, -1.0
         for epoch in range(args.epochs):
             model.train()
@@ -396,7 +404,8 @@ def main(argv: list[str] | None = None) -> None:
                     xb = np.rot90(xs[idx], rng.integers(4), (2, 3))
                     xb = xb[..., ::-1] if rng.random() < 0.5 else xb
                 xb = torch.from_numpy(np.ascontiguousarray(xb)).to(device)
-                loss = loss_fn(model(xb), torch.from_numpy(target[idx]).to(device))
+                per = loss_fn(model(xb), torch.from_numpy(target[idx]).to(device))
+                loss = (per * torch.from_numpy(weight[idx]).to(device)).mean()
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
