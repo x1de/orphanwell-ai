@@ -8,7 +8,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
-import { type CandidateCollection as Collection, KINDS } from './kinds'
+import { type CandidateCollection as Collection, type Kind, KINDS } from './kinds'
+import { markerImage } from './shapes'
 
 // Free basemap, no API key. Swap for our own tiles when we go statewide.
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
@@ -28,13 +29,6 @@ type Props = {
   selectedId: string | null
   onSelect: (id: string) => void
 }
-
-const KIND_COLOR = [
-  'match',
-  ['get', 'kind'],
-  ...Object.entries(KINDS).flatMap(([k, v]) => [k, v.color]),
-  '#666',
-] as unknown as string
 
 export function CandidateMap({ data, selectedId, onSelect }: Props) {
   const select = useRef(onSelect)
@@ -84,15 +78,15 @@ export function CandidateMap({ data, selectedId, onSelect }: Props) {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
       })
+      for (const k of Object.keys(KINDS) as Kind[])
+        m.addImage(`kind-${k}`, markerImage(k), { pixelRatio: 2 })
       m.addLayer({
         id: 'candidates',
-        type: 'circle',
+        type: 'symbol',
         source: 'candidates',
-        paint: {
-          'circle-radius': 6,
-          'circle-color': KIND_COLOR,
-          'circle-stroke-color': '#fff',
-          'circle-stroke-width': 1,
+        layout: {
+          'icon-image': ['concat', 'kind-', ['get', 'kind']],
+          'icon-allow-overlap': true,
         },
       })
       m.addLayer({

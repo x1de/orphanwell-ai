@@ -90,10 +90,125 @@ body,
 .ranked tbody tr[aria-selected='true'] {
   background: #fde8d7;
 }
-.kind i {
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+.shape {
   display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  background: currentColor;
   vertical-align: middle;
+}
+.shape.circle {
+  border-radius: 50%;
+}
+.shape.triangle {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.why {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+}
+.why header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+}
+.why h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.why h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.875rem;
+}
+.why .close {
+  border: none;
+  background: none;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+.chips li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f7;
+}
+.chips .warn {
+  background: #fde8d7;
+}
+.reasons {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.dists {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0.5rem 0;
+}
+.dists dd {
+  margin: 0;
+}
+.pictures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.picture {
+  width: 100%;
+  border: 1px solid #eee;
+}
+.picture.missing {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: #777;
+  background: #fafafa;
+  text-align: center;
+}
+.outcomes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.outcomes button,
+.export button {
+  padding: 6px 10px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.outcomes button[aria-pressed='true'] {
+  background: #1f2937;
+  color: #fff;
+}
+.status {
+  min-height: 1.2em;
+  margin: 0.5rem 0 0;
+}
+.export {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+:focus-visible {
+  outline: 3px solid #0072b2;
+  outline-offset: 1px;
 }
