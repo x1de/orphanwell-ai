@@ -34,6 +34,7 @@ import numpy as np
 import rasterio
 import shapely
 import torch
+import torch.nn.functional as F
 from blocks import load_blocks
 from rasterio.windows import Window, from_bounds
 from scipy.spatial import cKDTree
@@ -59,27 +60,23 @@ STEP, HALO = 2048, 80  # full-tile scoring window; HALO > half a 128 m view + pa
 
 
 class Verifier(nn.Module):
-    """ResNet-34 encoder + linear head. head="gap" averages the final 2x2 map. "centre"
-    also adds the mean of the inner 2x2 cells of layer3's 4x4 map, which sit over the
-    patch centre (layer4's 2x2 has no centre cell), so the head can tell a pad at the
-    candidate from one off to the side. init="unet" starts from
+    """ResNet-34 encoder + linear head on the averaged final 2x2 map. (A "centre" head was
+    tried and dropped: layer3's centre cells see the whole 64 px patch as much as the
+    average does, so it adds no position information.) init="unet" starts from
     the LiDAR U-Net's encoder, "imagenet" from ImageNet weights."""
 
-    def __init__(self, view: int = 64, head: str = "gap", init: str = "unet", drop: float = 0):
+    def __init__(self, view: int = 64, init: str = "unet", drop: float = 0):
         super().__init__()
-        self.config = {"view": view, "head": head, "init": init, "drop": drop}
-        self.view, self.head_kind = view, head
+        self.config = {"view": view, "init": init, "drop": drop}
+        self.view = view
         u = build_model("imagenet" if init == "imagenet" else None)
         if init == "unet" and (OUT / "unet.pt").exists():
             u.load_state_dict(torch.load(OUT / "unet.pt", map_location="cpu"))
         self.encoder, self.drop = u.encoder, nn.Dropout(drop)
-        self.head = nn.Linear(512 if head == "gap" else 512 + 256, 1)
+        self.head = nn.Linear(512, 1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        feats = self.encoder(normalise(x))
-        f = feats[-1].mean((2, 3))
-        if self.head_kind == "centre":
-            f = torch.cat([f, feats[-2][:, :, 1:3, 1:3].mean((2, 3))], 1)
+        f = self.encoder(normalise(x))[-1].mean((2, 3))
         return self.head(self.drop(f))[:, 0]
 
 
@@ -118,7 +115,7 @@ def load_verifiers(device: str, tag: str = "") -> list[Verifier]:
         path = OUT / f"verifier_{view}{tag}.pt"
         if path.exists():
             saved = torch.load(path, map_location=device)
-            if "state" not in saved:  # first-round files: a bare state dict, GAP head
+            if "state" not in saved:  # first-round files: a bare state dict
                 saved = {"state": saved, "config": {"view": view}}
             m = Verifier(**(saved["config"] | {"init": "none"})).to(device)
             m.load_state_dict(saved["state"])
@@ -218,6 +215,19 @@ def training_patches_v2(train: Chips, wells, rng, view: int) -> tuple[np.ndarray
             xs.append(crop(x, r, c, view, SHIFT_PX))
             ys.append(y)
     return np.stack(xs), np.array(ys)
+
+
+def loss_targets(ys: np.ndarray, v2: bool) -> tuple[np.ndarray, np.ndarray]:
+    """Per-patch BCE target and weight. Class balance is a per-sample weight, not BCE
+    pos_weight: pos_weight would also scale the 0.05 soft target on negatives and pull
+    them towards ~0.4."""
+    target = np.where(ys == 1, 1.0, NEG_SMOOTH if v2 else 0.0).astype(np.float32)
+    weight = np.where(ys == 1, (ys == 0).sum() / (ys == 1).sum(), 1.0).astype(np.float32)
+    return target, weight
+
+
+def weighted_bce(logits: torch.Tensor, target: torch.Tensor, weight: torch.Tensor):
+    return (F.binary_cross_entropy_with_logits(logits, target, reduction="none") * weight).mean()
 
 
 def augment(xb: np.ndarray, rng, margin: int) -> np.ndarray:
@@ -364,7 +374,6 @@ def main(argv: list[str] | None = None) -> None:
         help="centred crops, pad-snapped positives, "
         "per-sample augmentation, dropout, smoothed negatives, best epoch kept",
     )
-    ap.add_argument("--head", choices=("gap", "centre"), default="gap")
     ap.add_argument("--init", choices=("unet", "imagenet"), default="unet")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved --tag set")
@@ -381,17 +390,12 @@ def main(argv: list[str] | None = None) -> None:
         xs, ys = training_patches(train, wells, rng, args.view, args.v2)
         del train
         print(f"{len(ys)} patches, {ys.mean():.1%} positive", flush=True)
-        model = Verifier(args.view, args.head, args.init, 0.3 if args.v2 else 0).to(device)
+        model = Verifier(args.view, args.init, 0.3 if args.v2 else 0).to(device)
         opt = torch.optim.AdamW(model.parameters(), args.lr, weight_decay=1e-4)
         batch, steps = 128, len(ys) // 128
         sched = torch.optim.lr_scheduler.OneCycleLR(opt, args.lr, total_steps=args.epochs * steps)
-        # Class balance as a per-sample weight, not BCE pos_weight: pos_weight also scales
-        # the 0.05 soft target on negatives and would pull them towards ~0.3.
-        n_pos, n_neg = int((ys == 1).sum()), int((ys == 0).sum())
-        print(f"{n_pos} positive, {n_neg} negative patches", flush=True)
-        loss_fn = nn.BCEWithLogitsLoss(reduction="none")
-        target = np.where(ys == 1, 1.0, NEG_SMOOTH if args.v2 else 0.0).astype(np.float32)
-        weight = np.where(ys == 1, n_neg / n_pos, 1.0).astype(np.float32)
+        print(f"{int((ys == 1).sum())} positive, {int((ys == 0).sum())} negative", flush=True)
+        target, weight = loss_targets(ys, args.v2)
         best, best_ap = None, -1.0
         for epoch in range(args.epochs):
             model.train()
@@ -404,8 +408,8 @@ def main(argv: list[str] | None = None) -> None:
                     xb = np.rot90(xs[idx], rng.integers(4), (2, 3))
                     xb = xb[..., ::-1] if rng.random() < 0.5 else xb
                 xb = torch.from_numpy(np.ascontiguousarray(xb)).to(device)
-                per = loss_fn(model(xb), torch.from_numpy(target[idx]).to(device))
-                loss = (per * torch.from_numpy(weight[idx]).to(device)).mean()
+                t, w = (torch.from_numpy(a[idx]).to(device) for a in (target, weight))
+                loss = weighted_bce(model(xb), t, w)
                 opt.zero_grad()
                 loss.backward()
                 opt.step()

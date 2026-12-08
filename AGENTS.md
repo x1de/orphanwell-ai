@@ -51,6 +51,7 @@ We test only what would silently ruin results:
 2. Matcher distances on `tests/fixtures/matcher_*.geojson` (CI).
 3. No test-block leakage on `tests/fixtures/split_*.geojson` (CI) and on the real table (pipeline).
 4. API smoke test against PostGIS (CI).
+5. LiDAR verifier: negatives trained towards 0.05 and crops centred on their candidate (`pipeline/tests/test_verify.py`, local, needs torch; run before every training run).
 Add a test only for logic that could silently corrupt results. No edge-case tests for situations that will not occur at this scale. Everything else gets an eyeball check (QGIS or the app). CI only ever sees committed fixtures.
 
 ## Git and PRs
