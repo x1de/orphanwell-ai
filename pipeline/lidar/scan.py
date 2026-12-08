@@ -1,10 +1,12 @@
-"""Scan every terrain tile with the trained U-Net (Colab GPU).
+"""Scan every terrain tile with the U-Net and the two-stage detector (Colab GPU).
 
-    python -m lidar.scan [--model data/lidar/unet.pt]
+    python -m lidar.scan [--model data/lidar/unet.pt] [--verifier data/lidar/verifier.pt]
 
 Writes, under data/lidar/:
-  heat/<tile>.tif     uint8 heatmap COG (probability x 255), native UTM
-  peaks.parquet       LiDAR peaks >= MIN_PEAK: prob + 512-d encoder vector
+  heat/<tile>.tif     uint8 U-Net heatmap COG (probability x 255), native UTM
+  peaks.parquet       two-stage detections (ADR 0007): flat-pad candidates whose verifier
+                      prob >= MIN_VERIFIED, with `prob` (verifier), `pad`, `unet_prob`
+                      and the 512-d U-Net encoder vector
   known_orphans.parquet  for each DEP Orphan/Abandoned List well, the strongest
                          heatmap point within 30 m, its prob and encoder vector
 The vectors feed the instant refit (logistic head on encoder features).
@@ -21,15 +23,16 @@ import torch
 from rasterio.shutil import copy as rio_copy
 from rasterio.windows import Window
 
-from lidar.metrics import find_peaks
+from lidar.pad import pad_candidates
 from lidar.train import build_model, normalise
+from lidar.verify import Verifier, score_candidates
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = DATA / "lidar"
 WIN, MARGIN = 1024, 64  # window and discarded border; both multiples of the stride
 STRIDE = 32  # deepest encoder stage
 STEP = WIN - 2 * MARGIN
-MIN_PEAK = 0.1
+MIN_VERIFIED = 0.7  # ~7% of pad candidates; keeps peaks.parquet a few hundred MB
 ORPHAN_RADIUS_PX = 30
 
 
@@ -79,10 +82,13 @@ def records(rc: np.ndarray, heat, feats, transform) -> pd.DataFrame:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, default=OUT / "unet.pt")
+    ap.add_argument("--verifier", type=Path, default=OUT / "verifier.pt")
     args = ap.parse_args(argv)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = build_model(None).to(device).eval()
     model.load_state_dict(torch.load(args.model, map_location=device))
+    verifier = Verifier(None).to(device)
+    verifier.load_state_dict(torch.load(args.verifier, map_location=device))
     (OUT / "heat").mkdir(parents=True, exist_ok=True)
 
     wells = gpd.read_parquet(DATA / "raw" / "dep_wells.parquet")
@@ -91,9 +97,14 @@ def main(argv: list[str] | None = None) -> None:
     tiles = sorted((DATA / "dem" / "channels").glob("*.tif"))
     for i, path in enumerate(tiles, 1):
         heat, feats, transform = scan_tile(model, path, device)
-        peaks.append(
-            records(find_peaks(heat, MIN_PEAK), heat, feats, transform).assign(tile=path.stem)
-        )
+        with rasterio.open(path) as ds:
+            x = ds.read()
+        cand = pad_candidates(x)
+        cand = cand[x[0][cand[:, 0].astype(int), cand[:, 1].astype(int)] > 0]  # not nodata
+        prob = score_candidates(verifier, x, cand[:, :2], device)
+        cand, prob = cand[prob >= MIN_VERIFIED], prob[prob >= MIN_VERIFIED]
+        rec = records(cand[:, :2], heat, feats, transform)
+        peaks.append(rec.assign(unet_prob=rec["prob"], prob=prob, pad=cand[:, 2], tile=path.stem))
 
         with rasterio.open(path) as ds:
             crs, (h, w) = ds.crs, (ds.height, ds.width)

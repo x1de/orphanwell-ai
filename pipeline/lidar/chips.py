@@ -72,7 +72,8 @@ def random_points(tiles: gpd.GeoDataFrame, n: int, rng) -> gpd.GeoSeries:
 
 def chip_boxes(centres: gpd.GeoSeries, kind: str, rng) -> gpd.GeoDataFrame:
     shift = rng.integers(-MAX_OFFSET, MAX_OFFSET + 1, (len(centres), 2)) if kind == "well" else 0
-    xy = np.column_stack([centres.x, centres.y]) + shift
+    # whole metres = the 1 m pixel grid, so cut() doesn't shift a chip after the split check
+    xy = np.floor(np.column_stack([centres.x, centres.y])) + shift
     half = SIZE / 2
     geoms = [box(x - half, y - half, x + half, y + half) for x, y in xy]
     return gpd.GeoDataFrame({"kind": [kind] * len(geoms)}, geometry=geoms, crs=centres.crs)

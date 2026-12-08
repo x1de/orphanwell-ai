@@ -12,6 +12,7 @@ the same chips so the two numbers compare directly.
 
 import argparse
 import json
+import os
 import pickle
 from pathlib import Path
 
@@ -34,7 +35,11 @@ BASELINE_CHIPS = 3_000  # pixels from this many chips are plenty for a 6-feature
 
 
 def build_model(weights: str | None = "imagenet") -> torch.nn.Module:
-    return smp.Unet("resnet34", encoder_weights=weights, in_channels=3, classes=1)
+    model = smp.Unet("resnet34", encoder_weights=weights, in_channels=3, classes=1)
+    # CenterNet prior: start every pixel at p=0.1, not 0.5, so the huge easy background
+    # doesn't swamp the first epochs (Zhou et al. 2019); a loaded checkpoint overrides it
+    torch.nn.init.constant_(model.segmentation_head[0].bias, -2.19)
+    return model
 
 
 def normalise(x: torch.Tensor) -> torch.Tensor:
@@ -114,7 +119,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.feedback:
         sets.append(Chips(args.feedback, augment=True, weight=FEEDBACK_WEIGHT))
     loader = DataLoader(
-        torch.utils.data.ConcatDataset(sets), args.batch, shuffle=True, num_workers=2,
+        torch.utils.data.ConcatDataset(sets), args.batch, shuffle=True,
+        num_workers=0 if os.name == "nt" else 2,  # Windows spawn can't pickle GBs of chips
         drop_last=True,
     )  # fmt: skip
 

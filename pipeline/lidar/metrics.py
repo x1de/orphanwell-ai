@@ -8,7 +8,7 @@ from sklearn.linear_model import LogisticRegression
 SIGMA_PX = 5.0  # Gaussian target, ~5 m
 MATCH_PX = 15  # a peak within 15 m of a DEP well is a hit (ADR 0003)
 NMS_PX = 15
-MIN_PEAK = 0.05
+MIN_PEAK = 0.01  # AP ranks peaks, so a low floor only adds recall, never hurts precision
 
 
 def gaussian_target(points: np.ndarray, size: int, sigma: float = SIGMA_PX) -> np.ndarray:
@@ -28,7 +28,9 @@ def find_peaks(heat: np.ndarray, min_peak: float = MIN_PEAK) -> np.ndarray:
     return out[np.argsort(-out[:, 2])]
 
 
-def ranked_hits(peaks: list[np.ndarray], truths: list[np.ndarray]) -> tuple[np.ndarray, int]:
+def ranked_hits(
+    peaks: list[np.ndarray], truths: list[np.ndarray], match_px: float = MATCH_PX
+) -> tuple[np.ndarray, int]:
     """Hit flags of all peaks sorted by score (highest first), and the number of wells.
     One list entry per chip or tile. Each well can be hit once, by its first peak."""
     scores, hits = [], []
@@ -37,7 +39,7 @@ def ranked_hits(peaks: list[np.ndarray], truths: list[np.ndarray]) -> tuple[np.n
         for r, c, s in p:
             d = np.hypot(t[:, 0] - r, t[:, 1] - c) if len(t) else np.array([])
             d = np.where(free, d, np.inf)
-            hit = len(d) > 0 and d.min() <= MATCH_PX
+            hit = len(d) > 0 and d.min() <= match_px
             if hit:
                 free[d.argmin()] = False
             scores.append(s)

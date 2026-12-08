@@ -1,0 +1,65 @@
+# 0007. Two-stage LiDAR detector: flat-pad candidates plus a verifier
+
+- Status: proposed
+- Date: 2026-12-08
+- Deciders: Rishi
+
+## Context
+On the validation block, the LiDAR U-Net (1 epoch, bias prior) ranked its top 100 peaks
+no better than chance: 11% within 30 m of a DEP well against 6% for random points. The
+logistic baseline was the same. Three things showed up when we looked at the data.
+
+- **Labels.** 1,505 drilled DEP wells in Warren share a coordinate with another record,
+  up to 60 on one point (lease placeholders), and about 25% have spud date 1800-01-01.
+- **Signal.** Averaged over 4,286 val-block DEP wells, the slope channel dips in a disc
+  about 5 m across, centred on the well: a levelled pad. Relief shows nothing on average,
+  and the dip is centred, so most coordinates are good to a few metres.
+- **Scoring.** Val chips overlap, so the old per-chip AP counted the same place many
+  times, and it had no chance reference.
+
+Published evidence pointed the same way. Ramachandran et al. 2024 (Nat. Commun. 15,
+7036) found well pads with a recall-tuned detector plus a precision-tuned verifier. At
+Oil Creek, PA, field crews confirmed 86-88% of LiDAR-picked pad sites as wells, and only
+2 of 141 LiDAR sites were within 10 m of a database well (Saint-Vincent et al. 2020,
+OSTI 1843183). Boutot et al. 2026 found visible infrastructure at only 30% of documented
+wells, with DEP coordinates off by a mean of 12 m and up to 75 m.
+
+## Decision
+1. **Stage one: `lidar/pad.py`.** No training. Mean slope in an 8-14 m ring minus mean
+   slope in a 4 m disc; local maxima 15 m apart with score >= 0.03.
+2. **Stage two: `lidar/verify.py`.** The U-Net's ResNet-34 encoder plus a linear head
+   scores a 64 m patch around each candidate. It is trained on train-block chips only:
+   - positives: candidates within 15 m of a DEP well, and the wells themselves;
+   - negatives: candidates and random points more than 40 m from any DEP record;
+   - ignored: anything in between, and wells on shared placeholder coordinates.
+3. **Scoring.** Detections are merged across overlapping chips, each well location
+   counts once, and results are reported at 15, 30 and 50 m, each with chance (the share
+   of the area within r of a well). `eval/evaluate.py` does the same on the test block,
+   with the U-Net and logistic baseline alongside.
+4. **Ranking.** `lidar/scan.py` writes two-stage detections (verifier prob >= 0.7) to
+   `peaks.parquet`, so the stacker and ranker use them. The U-Net heatmap and encoder
+   vectors stay for the refit and the known-orphan lookup.
+
+## Results (validation block, 96 km² of val chips, 2,123 well locations)
+| | P@25 | P@100 | P@500 | AP | recall |
+|---|---|---|---|---|---|
+| Chance, 30 m | 6% | 6% | 6% | | |
+| Logistic baseline, 30 m | 4% | 8% | 5% | 0.050 | 0.87 |
+| U-Net, 30 m | 4% | 11% | 11% | 0.057 | 1.00 |
+| Pad filter alone, 30 m | 24% | 21% | 12% | 0.054 | 0.95 |
+| **Pad + verifier, 30 m** | **68%** | **50%** | **39%** | **0.152** | 0.82 |
+| Pad + verifier, 15 m (chance 1.5%) | 32% | 24% | 25% | 0.048 | 0.44 |
+
+Of the top 200 detections, 102 have no DEP well within 30 m. Of those 102, 38% are
+30-60 m from a DEP record (coordinate error) and 38% are more than 100 m from any record.
+Image grids of both groups look alike: pads at the ends of lease-road spurs. We cannot
+yet say how many are undocumented wells; a blind review and field checks are needed.
+
+## Consequences
+- Precision at the top of the list is what the product shows users, and it rises 4.5x.
+  Recall stays capped by wells that have nothing to see at the surface.
+- The verifier trains in about 40 minutes on 4 CPU cores, so no GPU is needed for it.
+- The epoch count (3) was chosen with the val block in view, a light selection.
+- The U-Net stays as the comparison model and as the source of the refit vectors.
+- Next: fuse map-reader symbols as a second, independent source, and run a blind review
+  of the top 100 detections against 100 random points to estimate true precision.
