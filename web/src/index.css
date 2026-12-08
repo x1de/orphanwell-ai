@@ -7,7 +7,7 @@ body,
 }
 .layout {
   display: grid;
-  grid-template-columns: 1fr 360px;
+  grid-template-columns: 1fr 460px;
   height: 100%;
 }
 .map-wrap {
@@ -44,4 +44,56 @@ body,
 }
 .list li {
   margin-bottom: 0.75rem;
+}
+.list h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+.filters {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  margin: 0 0 0.75rem;
+}
+.filters label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+.count {
+  font-size: 0.875rem;
+  color: #555;
+}
+.ranked {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+.ranked th button {
+  all: unset;
+  cursor: pointer;
+  font-weight: 600;
+}
+.ranked th,
+.ranked td {
+  padding: 4px 6px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+.ranked tbody tr {
+  cursor: pointer;
+}
+.ranked tbody tr:hover {
+  background: #f5f5f5;
+}
+.ranked tbody tr[aria-selected='true'] {
+  background: #fde8d7;
+}
+.kind i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  vertical-align: middle;
 }

@@ -1,0 +1,114 @@
+import {
+  type ColumnDef,
+  createSortedRowModel,
+  flexRender,
+  rowSortingFeature,
+  sortFn_basic,
+  tableFeatures,
+  useTable,
+} from '@tanstack/react-table'
+import { useEffect, useRef } from 'react'
+import { type Candidate, fmtM, KINDS } from './kinds'
+
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { basic: sortFn_basic },
+})
+
+const columns: ColumnDef<typeof features, Candidate>[] = [
+  { id: 'rank', header: '#', accessorFn: (c) => c.properties.rank },
+  {
+    id: 'kind',
+    header: 'Kind',
+    accessorFn: (c) => c.properties.kind,
+    cell: ({ getValue }) => {
+      const k = KINDS[getValue() as Candidate['properties']['kind']]
+      return (
+        <span className="kind">
+          <i style={{ background: k.color }} aria-hidden /> {k.label}
+        </span>
+      )
+    },
+  },
+  {
+    id: 'risk',
+    header: 'Risk',
+    accessorFn: (c) => c.properties.risk_score,
+    cell: ({ getValue }) => (getValue() as number).toFixed(2),
+  },
+  {
+    id: 'prob',
+    header: 'P(well)',
+    accessorFn: (c) => c.properties.probability,
+    cell: ({ getValue }) => `${Math.round((getValue() as number) * 100)}%`,
+  },
+  {
+    id: 'water',
+    header: 'Water well',
+    accessorFn: (c) => c.properties.dist_water_well_m ?? Infinity,
+    cell: ({ row }) => fmtM(row.original.properties.dist_water_well_m),
+  },
+]
+
+type Props = {
+  rows: Candidate[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+}
+
+export function CandidateTable({ rows, selectedId, onSelect }: Props) {
+  const table = useTable({
+    features,
+    columns,
+    data: rows,
+    getRowId: (c) => c.id,
+  })
+  const body = useRef<HTMLTableSectionElement>(null)
+
+  // A pick on the map scrolls its row into view.
+  useEffect(() => {
+    body.current
+      ?.querySelector(`[data-id="${selectedId}"]`)
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [selectedId])
+
+  return (
+    <table className="ranked">
+      <thead>
+        {table.getHeaderGroups().map((g) => (
+          <tr key={g.id}>
+            {g.headers.map((h) => {
+              const sorted = h.column.getIsSorted()
+              return (
+                <th
+                  key={h.id}
+                  aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : 'none'}
+                >
+                  <button onClick={h.column.getToggleSortingHandler()}>
+                    {flexRender(h.column.columnDef.header, h.getContext())}
+                    {sorted === 'asc' ? ' ▲' : sorted === 'desc' ? ' ▼' : ''}
+                  </button>
+                </th>
+              )
+            })}
+          </tr>
+        ))}
+      </thead>
+      <tbody ref={body}>
+        {table.getRowModel().rows.map((row) => (
+          <tr
+            key={row.id}
+            data-id={row.id}
+            aria-selected={row.id === selectedId}
+            onClick={() => onSelect(row.id)}
+          >
+            {row.getAllCells().map((cell) => (
+              <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
