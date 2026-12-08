@@ -122,18 +122,13 @@ def load_predict(path: Path) -> Predict:
     return lambda batch: model.predict(batch.astype("float32"), batch_size=32, verbose=0)[..., 0]
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--model", type=Path, default=MODEL)
-    ap.add_argument("--sheets", nargs="*", help="sheet names; default all in the index")
-    args = ap.parse_args()
-
+def run(names: list[str] | None, predict: Predict, out_path: Path) -> None:
+    """Read the named sheets (default: all in the index) and write or update out_path."""
     sheets = gpd.read_parquet(INDEX)
-    if args.sheets:
-        sheets = sheets[sheets.sheet.isin(args.sheets)]
-        if len(sheets) != len(args.sheets):
-            raise SystemExit(f"not in {INDEX.name}: {set(args.sheets) - set(sheets.sheet)}")
-    predict = load_predict(args.model)
+    if names:
+        sheets = sheets[sheets.sheet.isin(names)]
+        if len(sheets) != len(names):
+            raise SystemExit(f"not in {INDEX.name}: {set(names) - set(sheets.sheet)}")
 
     found = []
     for k, s in enumerate(sheets.itertuples(), 1):
@@ -144,11 +139,19 @@ def main() -> None:
     out = gpd.GeoDataFrame(pd.concat(found, ignore_index=True), crs=sheets.crs)
     out = out[["sheet", "edition", "year", "conf", "area_px", "geometry"]]
 
-    if args.sheets and OUT.exists():
-        old = gpd.read_parquet(OUT).to_crs(out.crs)
+    if names and out_path.exists():
+        old = gpd.read_parquet(out_path).to_crs(out.crs)
         out = gpd.GeoDataFrame(pd.concat([old[~old.sheet.isin(out.sheet)], out]), crs=out.crs)
-    out.to_parquet(OUT)
-    print(f"{len(out)} symbols on {out.sheet.nunique()} sheets -> {OUT.relative_to(DATA.parent)}")
+    out.to_parquet(out_path)
+    print(f"{len(out)} symbols on {out.sheet.nunique()} sheets -> {out_path.name}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", type=Path, default=MODEL)
+    ap.add_argument("--sheets", nargs="*", help="sheet names; default all in the index")
+    args = ap.parse_args()
+    run(args.sheets, load_predict(args.model), OUT)
 
 
 if __name__ == "__main__":
