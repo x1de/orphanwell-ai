@@ -1,10 +1,14 @@
-import { type GeoJSONSource, Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
+import {
+  type GeoJSONSource,
+  Map as MapLibreMap,
+  NavigationControl,
+  setWorkerUrl,
+} from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import type { FeatureCollection } from 'geojson'
-
-// Any GeoJSON FeatureCollection of points from /candidates.
-type Collection = { type: 'FeatureCollection'; features: object[] }
+import { type CandidateCollection as Collection, KINDS } from './kinds'
 
 // Free basemap, no API key. Swap for our own tiles when we go statewide.
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
@@ -15,7 +19,30 @@ const IMAGERY_TILES =
 // 3D: public terrain tiles (Terrarium encoding, no key), draped under the basemap.
 const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 
-export function CandidateMap({ data }: { data: Collection | undefined }) {
+// MapLibre 6 loads its worker from a separate file that Vite does not emit by itself;
+// without this the map stays blank ("Worker failed to load").
+setWorkerUrl(workerUrl)
+
+type Props = {
+  data: Collection | undefined
+  selectedId: string | null
+  onSelect: (id: string) => void
+}
+
+const KIND_COLOR = [
+  'match',
+  ['get', 'kind'],
+  ...Object.entries(KINDS).flatMap(([k, v]) => [k, v.color]),
+  '#666',
+] as unknown as string
+
+export function CandidateMap({ data, selectedId, onSelect }: Props) {
+  const select = useRef(onSelect)
+  const latest = useRef(data)
+  useEffect(() => {
+    select.current = onSelect
+    latest.current = data
+  })
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<MapLibreMap | null>(null)
   const [satellite, setSatellite] = useState(false)
@@ -63,11 +90,29 @@ export function CandidateMap({ data }: { data: Collection | undefined }) {
         source: 'candidates',
         paint: {
           'circle-radius': 6,
-          'circle-color': '#b45309',
+          'circle-color': KIND_COLOR,
           'circle-stroke-color': '#fff',
           'circle-stroke-width': 1,
         },
       })
+      m.addLayer({
+        id: 'selected',
+        type: 'circle',
+        source: 'candidates',
+        filter: ['==', ['get', 'cand_id'], ''],
+        paint: {
+          'circle-radius': 11,
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': '#111',
+          'circle-stroke-width': 3,
+        },
+      })
+      m.on('click', 'candidates', (e) => {
+        const id = e.features?.[0]?.properties?.cand_id
+        if (typeof id === 'string') select.current(id)
+      })
+      m.on('mouseenter', 'candidates', () => (m.getCanvas().style.cursor = 'pointer'))
+      m.on('mouseleave', 'candidates', () => (m.getCanvas().style.cursor = ''))
     })
     map.current = m
     return () => m.remove()
@@ -77,10 +122,29 @@ export function CandidateMap({ data }: { data: Collection | undefined }) {
     const m = map.current
     if (!m || !data) return
     const update = () =>
-      (m.getSource('candidates') as GeoJSONSource | undefined)?.setData(data as FeatureCollection)
+      (m.getSource('candidates') as GeoJSONSource | undefined)?.setData(
+        data as unknown as FeatureCollection,
+      )
     if (m.isStyleLoaded()) update()
     else m.once('load', update)
   }, [data])
+
+  // A pick in the table rings the point and brings it into view.
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const apply = () => {
+      m.setFilter('selected', ['==', ['get', 'cand_id'], selectedId ?? ''])
+      const f = latest.current?.features.find((x) => x.id === selectedId)
+      if (f)
+        m.easeTo({
+          center: f.geometry.coordinates as [number, number],
+          zoom: Math.max(m.getZoom(), 13),
+        })
+    }
+    if (m.isStyleLoaded()) apply()
+    else m.once('load', apply)
+  }, [selectedId])
 
   useEffect(() => {
     const m = map.current
