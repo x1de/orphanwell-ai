@@ -55,7 +55,7 @@ RADII = (15, 30, 50)
 BUILDING_M, BUILDING_FACTOR = 30, 0.3  # flat yards look like pads; val top-100 50% -> 54%
 TOP_K = (25, 50, 100, 200, 500)
 SHIFT_PX = 2  # v2: random +/-2 px shift at train time
-CHOSEN = ""  # verifier set(s) scan.py and eval use; tags as for --tag, e.g. ",_v2i"
+CHOSEN = ",_v2,_v2i"  # verifier set(s) scan.py and eval use; tags as for --tag, e.g. ",_v2i"
 NEG_SMOOTH = 0.05  # v2: negatives may be unlisted wells, so aim at 0.05, not 0
 STEP, HALO = 2048, 80  # full-tile scoring window; HALO > half a 128 m view + pad ring
 

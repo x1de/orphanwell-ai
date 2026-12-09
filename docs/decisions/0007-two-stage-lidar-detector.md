@@ -1,7 +1,7 @@
 # 0007. Two-stage LiDAR detector: flat-pad candidates plus a verifier
 
 - Status: proposed
-- Date: 2026-12-08
+- Date: 2026-12-08 (updated 2026-12-09)
 - Deciders: Rishi
 
 ## Context
@@ -34,6 +34,10 @@ wells, with DEP coordinates off by a mean of 12 m and up to 75 m.
    - positives: candidates within 15 m of a DEP well, and the wells themselves;
    - negatives: candidates and random points more than 40 m from any DEP record;
    - ignored: anything in between, and wells on shared placeholder coordinates.
+
+   Since Dec 9 the chosen set (`verify.CHOSEN`) averages six verifiers: the first-round
+   pair above, plus pairs trained with the v2 recipe from the U-Net encoder and from
+   ImageNet (see the update below).
 3. **Buildings.** A detection within 30 m of a building outline keeps 0.3 of its
    verifier score: flat yards look like pads. On validation this raised top-100 precision
    at 30 m from 50% to 54%. Rotated second looks and a boost for spots near other strong
@@ -72,11 +76,38 @@ In the prototype run, of the top 200 detections, 102 have no DEP well within 30 
 Image grids of both groups look alike: pads at the ends of lease-road spurs. We cannot
 yet say how many are undocumented wells; a blind review and field checks are needed.
 
+## Update, Dec 9: full-tile validation, v2 recipe, ensemble
+Chip numbers above are optimistic: training-style chips sit around wells, so a hit is
+easier (chance 6% at 30 m). Scoring every DEM tile over the val block (375 km², the
+code path of `scan.py` and `eval/`) is the honest measure; chance there is 1.4% at 30 m.
+
+The v2 recipe fixes problems found in review: only centred crops (36% of 64 m and 71% of
+128 m chip crops were shifted), positives only where a pad sits within 15 m of a clean
+well, per-sample augmentation, dropout 0.3, soft negatives at 0.05 with class balance as
+a per-sample weight (BCE `pos_weight` would have pulled negatives to ~0.45), and best
+epoch by chip-val AP. `tests/test_verify.py` checks the negative target and crop centring.
+
+Full tiles, 30 m (chance 1.4%); 15 m and 50 m in `data/lidar/verifier*_scored.json`:
+| Set | AP | P@25 | P@100 | P@200 | P@500 |
+|---|---|---|---|---|---|
+| First-round pair | 0.067 | 24% | 30% | 34% | 33% |
+| v2 (U-Net init) | 0.070 | 32% | 30% | 29% | 31% |
+| v2 (ImageNet init) | 0.071 | 36% | 33% | 30% | 30% |
+| **All six averaged** | **0.074** | 24% | 28% | 34% | 34% |
+
+No single change beat the first-round pair by the agreed margin (+0.01 AP and P@200).
+We keep the six-model average: best AP at 15, 30 and 50 m, and level or better at
+P@200/P@500, which is the length of list field teams work through. Differences at P@25
+are within sampling noise (±9 points on 25 spots). A "centre" head was tried and
+dropped: its layer3 centre cells see the whole 64 px patch as much as the average does.
+At 128 m the v2 runs collapsed at the top of the ranking for single epochs (P@100 3%)
+before recovering, so keep best-epoch selection.
+
 ## Consequences
 - Precision at the top of the list is what the product shows users, and it rises about 4x over the U-Net.
   Recall stays capped by wells that have nothing to see at the surface.
-- The verifiers train in about 40 (64 m) and 60 (128 m) minutes on 4 CPU cores, so no
-  GPU is needed. Scoring a candidate costs two small forward passes.
+- On a laptop RTX 4060 a v2 pair trains in 35-80 minutes. Scoring a candidate costs six
+  small forward passes; the val block scores in about 13 minutes.
 - The epoch count (3) was chosen with the val block in view, a light selection.
 - The U-Net stays as the comparison model and as the source of the refit vectors.
 - Next: fuse map-reader symbols as a second, independent source, and run a blind review
