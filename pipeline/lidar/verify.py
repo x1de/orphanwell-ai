@@ -55,6 +55,7 @@ RADII = (15, 30, 50)
 BUILDING_M, BUILDING_FACTOR = 30, 0.3  # flat yards look like pads; val top-100 50% -> 54%
 TOP_K = (25, 50, 100, 200, 500)
 SHIFT_PX = 2  # v2: random +/-2 px shift at train time
+CHOSEN = ""  # verifier set(s) scan.py and eval use; tags as for --tag, e.g. ",_v2i"
 NEG_SMOOTH = 0.05  # v2: negatives may be unlisted wells, so aim at 0.05, not 0
 STEP, HALO = 2048, 80  # full-tile scoring window; HALO > half a 128 m view + pad ring
 
@@ -108,17 +109,20 @@ def predict(model: nn.Module, patches: np.ndarray, device: str, batch: int = 512
     return np.concatenate(out) if out else np.zeros(0, np.float32)
 
 
-def load_verifiers(device: str, tag: str = "") -> list[Verifier]:
-    """Every trained view, in VIEWS order; `tag` picks an experimental set."""
+def load_verifiers(device: str, tag: str = CHOSEN) -> list[Verifier]:
+    """Every trained view, in VIEWS order; `tag` picks an experimental set, and a comma
+    list of tags (",_v2i" = first-round set + _v2i) loads an ensemble of sets."""
     out = []
-    for view in VIEWS:
-        path = OUT / f"verifier_{view}{tag}.pt"
+    for view, t in [(v, t) for t in tag.split(",") for v in VIEWS]:
+        path = OUT / f"verifier_{view}{t}.pt"
         if path.exists():
             saved = torch.load(path, map_location=device)
             if "state" not in saved:  # first-round files: a bare state dict
                 saved = {"state": saved, "config": {"view": view}}
-            m = Verifier(**(saved["config"] | {"init": "none"})).to(device)
+            cfg = saved["config"]
+            m = Verifier(cfg["view"], "none", cfg.get("drop", 0)).to(device)
             m.load_state_dict(saved["state"])
+            m.config = saved["config"] | {"tag": t}  # as trained, not the reload's init
             out.append(m)
     if not out:
         raise SystemExit("no data/lidar/verifier_<view>.pt; run python -m lidar.verify first")
@@ -429,7 +433,7 @@ def main(argv: list[str] | None = None) -> None:
 
     models = load_verifiers(device, args.tag)
     metrics = score(models, wells, device, val, tiles=True)
-    name = f"verifier{args.tag}{'_scored' if args.score_only else ''}.json"
+    name = f"verifier{args.tag.replace(',', '+')}{'_scored' if args.score_only else ''}.json"
     (OUT / name).write_text(json.dumps(metrics, indent=1))
     for k in ("chips", "tiles"):
         if k in metrics:
