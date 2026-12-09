@@ -102,6 +102,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--init", type=Path, help="start from this checkpoint (fine-tune)")
     ap.add_argument("--feedback", type=Path, help="extra chips from field feedback")
+    ap.add_argument("--extra", type=Path, nargs="*", default=[], help="other counties' train.npz")
     ap.add_argument("--out", type=Path, default=OUT / "unet.pt")
     ap.add_argument("--skip-baseline", action="store_true")
     ap.add_argument("--max-train", type=int, help="random subset of train chips (CPU runs)")
@@ -116,6 +117,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.max_train and args.max_train < len(train):
         pick = np.random.default_rng(0).permutation(len(train))[: args.max_train]
         sets = [torch.utils.data.Subset(train, pick.tolist())]
+    for path in args.extra:
+        extra = Chips(path, augment=True)
+        check_no_leakage(extra)  # neighbouring counties border Warren's held-out blocks
+        sets.append(extra)
+        print(f"+ {len(extra)} chips from {path}")
     if args.feedback:
         sets.append(Chips(args.feedback, augment=True, weight=FEEDBACK_WEIGHT))
     loader = DataLoader(
