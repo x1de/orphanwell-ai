@@ -1,6 +1,11 @@
 """Score a U-Net heatmap checkpoint on whole val-block tiles with the verifier's scorecard.
 
     uv run python -m lidar.unet_val data/lidar/unet_e30.pt
+    uv run python -m lidar.unet_val data/lidar/unet_e30.pt --rerank ",_v2,_v2i"
+
+With --rerank the verifier set (tags as for lidar.verify --tag) also scores every peak,
+and the scorecard is written for the U-Net alone, the verifier alone on U-Net peaks,
+and two blends (geometric mean, mean rank), so we see whether stage 2 still adds anything.
 
 Heatmap peaks (15 px apart) are the ranked detections; the same building down-weight,
 merge, AP/P@K and listed-wells-found (modern / pre-1980, 1x and 2x list) as
@@ -27,7 +32,9 @@ from lidar.verify import (
     STEP,
     found_share,
     key_wells,
+    load_verifiers,
     merge,
+    score_candidates,
     val_block,
     well_points,
     world_scores,
@@ -43,7 +50,8 @@ def heat(model, x: np.ndarray, device: str) -> np.ndarray:
     return p[:h, :w]
 
 
-def detections(model, area, device: str) -> np.ndarray:
+def detections(model, area, device: str, verifiers=None) -> tuple[np.ndarray, object]:
+    """Unmerged (n, 4) world x, y, U-Net peak, verifier prob (= peak without verifiers)."""
     rows, crs = [], None
     for path in sorted((DATA / "dem" / "channels").glob("*.tif")):
         with rasterio.open(path) as ds:
@@ -73,13 +81,28 @@ def detections(model, area, device: str) -> np.ndarray:
                     )
                     xs, ys = np.asarray(xs), np.asarray(ys)
                     inside = shapely.contains_xy(area, xs, ys)
-                    rows.append(np.column_stack([xs, ys, p[:, 2], p[:, 2]])[inside])
-    return merge(np.concatenate(rows), crs)
+                    v = p[inside, 2]
+                    if verifiers and inside.any():
+                        v = score_candidates(verifiers, x, rc[inside], device)
+                    rows.append(np.column_stack([xs[inside], ys[inside], p[inside, 2], v]))
+    return np.concatenate(rows), crs
+
+
+def rank01(a: np.ndarray) -> np.ndarray:
+    return np.argsort(np.argsort(a)) / max(len(a) - 1, 1)
+
+
+def scorecard(det, crs, truth, area, drilled, keys) -> dict:
+    det = merge(det.copy(), crs)
+    out = world_scores(det, truth, area, drilled) | {"n_wells": len(truth)}
+    out["found"] = [found_share(det, keys, area, k * len(truth)) for k in (1, 2)]
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoint", type=Path)
+    ap.add_argument("--rerank", default=None, help='verifier tags, e.g. ",_v2,_v2i"')
     args = ap.parse_args(argv)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = build_model(None)
@@ -91,14 +114,31 @@ def main(argv: list[str] | None = None) -> None:
     clean, stack, every = well_points(crs)
     drilled = np.concatenate([clean, stack])
     truth = drilled[shapely.contains_xy(area, drilled[:, 0], drilled[:, 1])]
-    det = detections(model, area, device)
-    out = world_scores(det, truth, area, drilled) | {"n_wells": len(truth)}
+    verifiers = load_verifiers(device, args.rerank) if args.rerank is not None else None
+    raw, crs = detections(model, area, device, verifiers)
     keys = key_wells(crs)
-    out["found"] = [found_share(det, keys, area, k * len(truth)) for k in (1, 2)]
-    name = OUT / f"unet_val_{args.checkpoint.stem}.json"
-    name.write_text(json.dumps(out, indent=1))
-    print(json.dumps(out["found"], indent=1), flush=True)
-    print({r: round(v["ap"], 3) for r, v in out.items() if r.endswith("m")}, flush=True)
+    u, v = raw[:, 2], raw[:, 3]
+    blends = {"unet": u}
+    if verifiers:
+        blends |= {"verifier": v, "geomean": np.sqrt(u * v), "meanrank": rank01(u) + rank01(v)}
+    out = {}
+    for name, s in blends.items():
+        out[name] = scorecard(np.column_stack([raw[:, :2], s, u]), crs, truth, area, drilled, keys)
+        f = out[name]["found"]
+        print(
+            name,
+            {r: round(x["ap"], 3) for r, x in out[name].items() if r.endswith("m")},
+            "modern 30m 1x/2x",
+            f[0]["modern"]["30m"],
+            f[1]["modern"]["30m"],
+            "pre1980",
+            f[0]["pre_1980"]["30m"],
+            f[1]["pre_1980"]["30m"],
+            flush=True,
+        )
+    tag = "" if args.rerank is None else "_rerank" + args.rerank.replace(",", "+")
+    path = OUT / f"unet_val_{args.checkpoint.stem}{tag}.json"
+    path.write_text(json.dumps(out if verifiers else out["unet"], indent=1))
 
 
 if __name__ == "__main__":
