@@ -104,6 +104,26 @@ dropped: its layer3 centre cells see the whole 64 px patch as much as the averag
 At 128 m the v2 runs collapsed at the top of the ranking for single epochs (P@100 3%)
 before recovering, so keep best-epoch selection.
 
+## Update, Dec 9 (late): the trained U-Net heatmap replaces the two-stage detector
+The first U-Net comparison used a 1-epoch CPU model. Trained for 30 epochs on the laptop
+GPU (`data/lidar/unet_e30.pt`, best val epoch kept) and scored on the same whole val
+tiles (`lidar.unet_val`), it beats every verifier set. "Found" = share of listed wells
+with a detection within 30 m when the list is 1x / 2x the number of wells in the area.
+
+| Ranking of detections | AP@30 | Modern wells found | Pre-1980 found |
+|---|---|---|---|
+| Pad filter + six verifiers (previous choice) | 0.074 | 33% / 38% | 8% / 11% |
+| v2 ImageNet verifier alone | 0.071 | 29% / 36% | 8% / 12% |
+| **U-Net heatmap peaks** | 0.095 | **43% / 54%** | **11% / 17%** |
+| U-Net peaks re-scored by the verifiers | 0.078 | 34% / 41% | 9% / 13% |
+| Geometric mean of U-Net and verifiers | 0.103 | 43% / 53% | 10% / 16% |
+
+The blend raises AP but finds no more wells, so we keep the simpler U-Net alone.
+`lidar.scan` now writes U-Net peaks (building down-weight, the strongest 20 per km2,
+about twice Warren's listed-well density) to `peaks.parquet`. The verifiers stay as the
+comparison baseline in `eval/evaluate.py`. Validation AP was still rising at epoch 30,
+so longer training and the extra counties are the next tests.
+
 ## Consequences
 - Precision at the top of the list is what the product shows users, and it rises about 4x over the U-Net.
   Recall stays capped by wells that have nothing to see at the surface.
