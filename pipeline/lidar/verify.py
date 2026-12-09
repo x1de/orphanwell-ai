@@ -65,7 +65,7 @@ class Verifier(nn.Module):
     """ResNet-34 encoder + linear head on the averaged final 2x2 map. (A "centre" head was
     tried and dropped: layer3's centre cells see the whole 64 px patch as much as the
     average does, so it adds no position information.) init="unet" starts from
-    the LiDAR U-Net's encoder, "imagenet" from ImageNet weights."""
+    the LiDAR U-Net's encoder, "imagenet" from ImageNet weights, "ssl" from lidar.pretrain."""
 
     def __init__(self, view: int = 64, init: str = "unet", drop: float = 0):
         super().__init__()
@@ -74,6 +74,8 @@ class Verifier(nn.Module):
         u = build_model("imagenet" if init == "imagenet" else None)
         if init == "unet" and (OUT / "unet.pt").exists():
             u.load_state_dict(torch.load(OUT / "unet.pt", map_location="cpu"))
+        if init == "ssl":  # lidar.pretrain output
+            u.encoder.load_state_dict(torch.load(OUT / "encoder_ssl.pt", map_location="cpu"))
         self.encoder, self.drop = u.encoder, nn.Dropout(drop)
         self.head = nn.Linear(512, 1)
 
@@ -404,7 +406,7 @@ def main(argv: list[str] | None = None) -> None:
         help="centred crops, pad-snapped positives, "
         "per-sample augmentation, dropout, smoothed negatives, best epoch kept",
     )
-    ap.add_argument("--init", choices=("unet", "imagenet"), default="unet")
+    ap.add_argument("--init", choices=("unet", "imagenet", "ssl"), default="unet")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--score-only", action="store_true", help="score the saved --tag set")
     args = ap.parse_args(argv)  # fmt: skip
