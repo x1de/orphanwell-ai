@@ -31,6 +31,7 @@ from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 import rasterio
 import shapely
 import torch
@@ -334,6 +335,29 @@ def world_scores(det: np.ndarray, truth: np.ndarray, region, every_well: np.ndar
     return out
 
 
+def key_wells(crs) -> dict[str, np.ndarray]:
+    """Answer keys by how far a listed position can be trusted: "modern" = permitted 2000
+    or later (GPS era) at a coordinate of its own; "pre_1980" = permitted before 1980."""
+    w = gpd.read_parquet(DATA / "raw" / "dep_wells.parquet").to_crs(crs)
+    w = w[~w["well_status"].isin(NOT_DRILLED)]
+    xy = np.round(np.column_stack([w.geometry.x, w.geometry.y]), 1)
+    _, inv, n = np.unique(xy, axis=0, return_inverse=True, return_counts=True)
+    year = pd.to_datetime(w["permit_date"], errors="coerce").dt.year.to_numpy()
+    own = n[inv.ravel()] == 1
+    return {"modern": xy[own & (year >= 2000)], "pre_1980": xy[own & (year < 1980)]}
+
+
+def found_share(det: np.ndarray, keys: dict[str, np.ndarray], area, n: int) -> dict:
+    """Share of each key's wells in `area` with one of the top n detections within r."""
+    out = {"list_length": n}
+    tree = cKDTree(det[:n, :2])
+    for name, xy in keys.items():
+        xy = xy[shapely.contains_xy(area, xy[:, 0], xy[:, 1])]
+        d = tree.query(xy)[0]
+        out[name] = {"n_wells": len(xy), **{f"{r}m": float((d <= r).mean()) for r in RADII}}
+    return out
+
+
 def val_block(crs):
     hucs = gpd.read_parquet(DATA / "raw" / "huc12.parquet").to_crs(crs)
     return hucs[hucs["huc12"].isin(load_blocks()["val_huc12"])].union_all()
@@ -355,6 +379,8 @@ def score(models: list[Verifier], wells, device: str, chips: Chips | None, tiles
         truth = drilled[shapely.contains_xy(area, drilled[:, 0], drilled[:, 1])]
         det = tile_detections(models, area, device)
         out["tiles"] = world_scores(det, truth, area, drilled) | {"n_wells": len(truth)}
+        keys = key_wells(ds.crs)
+        out["tiles"]["found"] = [found_share(det, keys, area, k * len(truth)) for k in (1, 2)]
     return out
 
 
