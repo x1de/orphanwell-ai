@@ -19,8 +19,9 @@ logistic baseline was the same. Three things showed up when we looked at the dat
 
 Published evidence pointed the same way. Ramachandran et al. 2024 (Nat. Commun. 15,
 7036) found well pads with a recall-tuned detector plus a precision-tuned verifier. At
-Oil Creek, PA, field crews confirmed 86-88% of LiDAR-picked pad sites as wells, and only
-2 of 141 LiDAR sites were within 10 m of a database well (Saint-Vincent et al. 2020,
+Oil Creek, PA, field crews judged 245 of 278 visited candidate sites (88%), found mainly
+from LiDAR with magnetic surveys and old maps as cross-checks, to be well sites, and only
+2 of 141 LiDAR sites were within 10 m of a magnetic anomaly (Saint-Vincent et al. 2020,
 OSTI 1843183). Boutot et al. 2026 found visible infrastructure at only 30% of documented
 wells, with DEP coordinates off by a mean of 12 m and up to 75 m.
 
