@@ -11,7 +11,9 @@ services:
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U orphanwell"]
+      # TCP, not the socket: on first start the init server answers on the socket
+      # only, then restarts, so a socket check let the API in too early
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U orphanwell -d orphanwell"]
       interval: 2s
       retries: 30
 
@@ -27,6 +29,7 @@ services:
     ports: ["8000:8000"]
     depends_on:
       db: { condition: service_healthy }
+    restart: on-failure
 
   web:
     build: ./web
