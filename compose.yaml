@@ -2,6 +2,8 @@
 services:
   db:
     image: postgis/postgis:17-3.5
+    # postgis/postgis has no arm64 build; Apple Silicon Macs run the amd64 one under Rosetta
+    platform: linux/amd64
     environment:
       POSTGRES_USER: orphanwell
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orphanwell}
