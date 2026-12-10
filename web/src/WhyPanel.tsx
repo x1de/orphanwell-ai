@@ -54,10 +54,38 @@ export function WorkOrderView({ w }: { w: NonNullable<Triage>['work_order'] }) {
   )
 }
 
-function Picture({ src, alt }: { src: string; alt: string }) {
+function Picture({ src, alt, caption }: { src: string; alt: string; caption: string }) {
   const [failed, setFailed] = useState(false)
-  if (failed) return <div className="picture missing">{alt}: not available</div>
-  return <img className="picture" src={src} alt={alt} onError={() => setFailed(true)} />
+  return (
+    <figure>
+      {failed ? (
+        <div className="picture missing">{alt}: not available</div>
+      ) : (
+        <img className="picture" src={src} alt={alt} onError={() => setFailed(true)} />
+      )}
+      <figcaption>{caption}</figcaption>
+    </figure>
+  )
+}
+
+/** One big figure with an optional 10-step meter for a 0–1 score. */
+function Fig({ value, label, score }: { value: string; label: string; score?: number }) {
+  const lit = score == null ? 0 : Math.round(Math.min(1, Math.max(0, score)) * 10)
+  return (
+    <div className={score == null ? 'fig' : 'fig hot'}>
+      <dt>{label}</dt>
+      <dd>
+        {value}
+        {score != null && (
+          <span className="meter" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, i) => (
+              <i key={i} className={i < lit ? 'on' : undefined} />
+            ))}
+          </span>
+        )}
+      </dd>
+    </div>
+  )
 }
 
 export function WhyPanel({ candId, onClose }: { candId: string; onClose: () => void }) {
@@ -82,20 +110,28 @@ export function WhyPanel({ candId, onClose }: { candId: string; onClose: () => v
   return (
     <section className="why" aria-labelledby="why-title">
       <header>
-        <h2 id="why-title" ref={heading} tabIndex={-1}>
-          #{p.rank} <span className={`shape ${SHAPES[p.kind]}`} style={{ color: kind.color }} />{' '}
-          {kind.label}
-        </h2>
+        <span className="rank">#{p.rank}</span>
+        <div>
+          <h2 id="why-title" ref={heading} tabIndex={-1}>
+            <span className={`shape ${SHAPES[p.kind]}`} style={{ color: kind.color }} />{' '}
+            {kind.label}
+          </h2>
+          {p.in_mined_area && <p className="warn">In or near a mapped mine</p>}
+        </div>
         <button className="close" onClick={onClose} aria-label="Close details (Esc)">
           ×
         </button>
       </header>
-      <ul className="chips" aria-label="Scores">
-        <li>P(well) {Math.round(p.probability * 100)}%</li>
-        {p.danger != null && <li>Danger {p.danger.toFixed(2)}</li>}
-        <li>Risk {p.risk_score.toFixed(2)}</li>
-        {p.in_mined_area && <li className="warn">In or near a mapped mine</li>}
-      </ul>
+      <dl className="figs" aria-label="Scores and distances">
+        <Fig value={`${Math.round(p.probability * 100)}%`} label="P(well)" score={p.probability} />
+        {p.danger != null && (
+          <Fig value={p.danger.toFixed(2)} label="Danger if it leaks" score={p.danger} />
+        )}
+        <Fig value={p.risk_score.toFixed(2)} label="Risk" score={p.risk_score} />
+        <Fig value={fmtM(p.dist_water_well_m)} label="to a water well" />
+        <Fig value={fmtM(p.dist_building_m)} label="to a building" />
+        <Fig value={fmtM(p.dist_stream_m)} label="to a stream" />
+      </dl>
       {p.action_label && (
         <div className={`next-step ${p.action}`}>
           <strong>Next step: {p.action_label}</strong>
@@ -106,23 +142,17 @@ export function WhyPanel({ candId, onClose }: { candId: string; onClose: () => v
         Risk = chance it is a well × danger if it leaks (nearby drinking-water wells, homes,
         streams).
       </p>
-      <h3>Why it is here</h3>
-      <ul className="reasons">
-        {p.reasons.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
-      <dl className="dists">
-        <dt>Water well</dt>
-        <dd>{fmtM(p.dist_water_well_m)}</dd>
-        <dt>Building</dt>
-        <dd>{fmtM(p.dist_building_m)}</dd>
-        <dt>Stream</dt>
-        <dd>{fmtM(p.dist_stream_m)}</dd>
-      </dl>
+      <div className="reasons">
+        <strong>Why it is here:</strong>{' '}
+        <ul>
+          {p.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </div>
       <div className="pictures">
-        <Picture src={c.map_crop_url} alt="Historic map crop" />
-        <Picture src={c.lidar_chip_url} alt="LiDAR hillshade" />
+        <Picture src={c.map_crop_url} alt="Historic map crop" caption="Historic map" />
+        <Picture src={c.lidar_chip_url} alt="LiDAR hillshade" caption="LiDAR hillshade · 1 m" />
       </div>
       {c.triage && <AgentCheck t={c.triage} />}
       <h3>Field result</h3>
