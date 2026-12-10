@@ -45,7 +45,7 @@ class Candidate(Base):
     dist_water_well_m: Mapped[float | None] = mapped_column(Float)
     dist_building_m: Mapped[float | None] = mapped_column(Float)
     dist_stream_m: Mapped[float | None] = mapped_column(Float)
-    # 0-1: how much a leak here would reach (water wells, buildings, streams); ADR 0007
+    # 0-1: how much a leak here would reach (water wells, buildings, streams); ADR 0008
     danger: Mapped[float | None] = mapped_column(Float)
     in_mined_area: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
