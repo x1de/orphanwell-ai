@@ -26,7 +26,7 @@ from app.queries import latest_scored_run, latest_verdicts
 
 log = logging.getLogger(__name__)
 REFIT_LOCK_ID = 42_001
-RISK_FLOOR = 0.1  # risk = P(well) x (FLOOR + (1 - FLOOR) x danger); same as the ranker, ADR 0007
+RISK_FLOOR = 0.1  # risk = P(well) x (FLOOR + (1 - FLOOR) x danger); same as the ranker, ADR 0008
 MIN_LABELS = 4  # field labels (with vectors, both outcomes) before the head is trained
 PRIOR_LABELS = 20  # shrink toward the pipeline: head weight = n / (n + PRIOR_LABELS)
 FIELD_TRUTH = {"confirmed": 1.0, "leaking": 1.0, "no_well": 0.0}  # inaccessible: no label
@@ -36,7 +36,7 @@ REPORT_LINE = {
     "no_well": "Field report: no well found",
     "inaccessible": "Field report: crew could not get access",
 }
-DEMOTE_FACTOR = 0.5  # a site the triage agent doubts keeps half its risk (ADR 0009)
+DEMOTE_FACTOR = 0.5  # a site the triage agent doubts keeps half its risk (ADR 0010)
 N_MOVES = 10  # biggest rank moves kept in the "what changed" summary
 
 
