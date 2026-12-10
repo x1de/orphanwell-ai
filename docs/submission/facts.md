@@ -11,9 +11,9 @@ number here first, then in the texts. Checked on Dec 10, 2026.
 | Orphan and abandoned wells DEP already tracks | about 27,000 | Same CCAC deck; DEP news release on the 500th well, Oct 21, 2026 ("more than 27,000") |
 | Share of PA's human-caused methane from abandoned wells | 5–8% | Kang et al., PNAS 2016, ["Identification and characterization of high methane-emitting abandoned oil and gas wells"](https://pmc.ncbi.nlm.nih.gov/articles/PMC5137730). The earlier Kang et al., PNAS 2014 gave 4–7%. Say "5–8%", not "4–8%". |
 | 500th well plugged under the current administration | Oct 21, 2026, Somerset Township, Washington County; it had been leaking gas in a residential neighborhood | [DEP news release](https://www.pa.gov/agencies/dep/newsroom/2026-10-21-shapiro-administration-celebrates-500th-orphan-and-abandoned-well-plugged); the leak detail is from the governor's office, as reported by [MyChesCo](https://www.mychesco.com/a/news/pennsylvania/pennsylvania-plugs-500th-abandoned-well-as-cleanup-expands/) |
-| Federal plugging money received | about $216M: $25M initial grant (Oct 2022) + $76.4M Phase 1 formula (Sep 2024) + $114.6M Phase 2 formula (Mar 2026) | [DEP IIJA page](https://www.pa.gov/agencies/dep/programs-and-services/oil-and-gas/legacy-wells/infrastructure-investment-and-jobs-act-iija); [DEP 400th-well release, Jun 10, 2026](https://www.pa.gov/agencies/dep/newsroom/2026-06-10-plugging-more-wells-shapiro-administration-marks-400th-orphan-and-abandoned-well-plugged); ADR 0008 |
-| Formula grant eligibility | $305.6M total; $191M of it received | ADR 0008 (DEP IIJA page) |
-| Cost to plug one shallow western-PA well | about $92,000 (range $22,000–$110,000) | ADR 0008: DEP contract OOGM FS22-14, Venango Co., $1,756,185 for 19 wells |
+| Federal plugging money received | about $216M: $25M initial grant (Oct 2022) + $76.4M Phase 1 formula (Sep 2024) + $114.6M Phase 2 formula (Mar 2026) | [DEP IIJA page](https://www.pa.gov/agencies/dep/programs-and-services/oil-and-gas/legacy-wells/infrastructure-investment-and-jobs-act-iija); [DEP 400th-well release, Jun 10, 2026](https://www.pa.gov/agencies/dep/newsroom/2026-06-10-plugging-more-wells-shapiro-administration-marks-400th-orphan-and-abandoned-well-plugged); ADR 0009 |
+| Formula grant eligibility | $305.6M total; $191M of it received | ADR 0009 (DEP IIJA page) |
+| Cost to plug one shallow western-PA well | about $92,000 (range $22,000–$110,000) | ADR 0009: DEP contract OOGM FS22-14, Venango Co., $1,756,185 for 19 wells |
 
 ## The data
 
