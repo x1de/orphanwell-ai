@@ -9,7 +9,7 @@ buildings, roads, streams, water wells, mine features). Claude returns a Verdict
 or demote with the look-alike it suspects, plus a draft DEP inspection work order.
 Verdicts are POSTed to the API, which halves a demoted detection's risk at the next
 refit; DEP-listed wells only get the work order. The agent can never delete a site or
-raise one, and a field report always overrides it (ADR 0009).
+raise one, and a field report always overrides it (ADR 0010).
 
 Needs ANTHROPIC_API_KEY (or `ant auth login`), data/raw/, data/maps/sheets.parquet and
 data/dem/channels/. eval/triage_val.py scores the same agent on the validation block.

@@ -1,4 +1,4 @@
-"""What a crew should do next at each site, and what it is expected to cost (ADR 0008).
+"""What a crew should do next at each site, and what it is expected to cost (ADR 0009).
 
 The action follows from the latest field report, else from what we know about the site:
 a DEP-listed orphan well is real and located, so it is tested or plugged; a detection is
@@ -10,7 +10,7 @@ Action = Literal[
     "plug_urgent", "methane_test", "plug", "ground_visit", "drone_check", "landowner", "none"
 ]
 
-# Plugging one shallow western-PA oil well (ADR 0008 has the sources):
+# Plugging one shallow western-PA oil well (ADR 0009 has the sources):
 PLUG_USD = 92_000  # DEP contract OOGM FS22-14, Venango Co.: $1,756,185 / 19 wells
 PLUG_LOW_USD = 22_000  # 2025 MERP grants to small pluggers: $7.24M / 329 wells
 PLUG_HIGH_USD = 110_000  # first IIJA grant: $25M / 227 wells

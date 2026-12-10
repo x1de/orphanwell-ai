@@ -156,7 +156,7 @@
                 "type": "null"
               }
             ],
-            "description": "0-1: what a leak here would reach (ADR 0007)",
+            "description": "0-1: what a leak here would reach (ADR 0008)",
             "title": "Danger"
           },
           "dist_building_m": {
@@ -201,7 +201,7 @@
                 "type": "null"
               }
             ],
-            "description": "Check cost plus P(well) x plugging cost (ADR 0008)",
+            "description": "Check cost plus P(well) x plugging cost (ADR 0009)",
             "title": "Expected Cost Usd"
           },
           "in_mined_area": {
