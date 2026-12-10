@@ -3,7 +3,7 @@
     uv run python -m rank.ranker
     cd ../api && uv run python -m app.seed ../data/out/candidates.geojson   # load into PostGIS
 
-risk = P(well) x (FLOOR + (1 - FLOOR) x danger)              (docs/decisions/0007)
+risk = P(well) x (FLOOR + (1 - FLOOR) x danger)              (docs/decisions/0008)
 danger = (4 water + 3 buildings + 2 streams) / 9: what a leak here would reach. Each
 proximity term is 1 at the site and falls linearly to 0 at its reach. P(well) is the
 stacker's calibrated probability, and 1 for DEP Orphan/Abandoned List wells. Risk is

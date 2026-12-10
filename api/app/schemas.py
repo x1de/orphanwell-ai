@@ -25,12 +25,12 @@ class CandidateProperties(BaseModel):
     dist_water_well_m: float | None
     dist_building_m: float | None
     dist_stream_m: float | None
-    danger: float | None = Field(description="0-1: what a leak here would reach (ADR 0007)")
+    danger: float | None = Field(description="0-1: what a leak here would reach (ADR 0008)")
     in_mined_area: bool
     action: Action | None
     action_label: str | None
     expected_cost_usd: float | None = Field(
-        description="Check cost plus P(well) x plugging cost (ADR 0008)"
+        description="Check cost plus P(well) x plugging cost (ADR 0009)"
     )
 
 

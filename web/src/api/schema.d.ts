@@ -183,7 +183,7 @@ export interface components {
             cand_id: string;
             /**
              * Danger
-             * @description 0-1: what a leak here would reach (ADR 0007)
+             * @description 0-1: what a leak here would reach (ADR 0008)
              */
             danger: number | null;
             /** Dist Building M */
@@ -194,7 +194,7 @@ export interface components {
             dist_water_well_m: number | null;
             /**
              * Expected Cost Usd
-             * @description Check cost plus P(well) x plugging cost (ADR 0008)
+             * @description Check cost plus P(well) x plugging cost (ADR 0009)
              */
             expected_cost_usd: number | null;
             /** In Mined Area */
