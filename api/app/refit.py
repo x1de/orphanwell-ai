@@ -24,7 +24,7 @@ from app.models import Candidate, CandidateFeature, CandidateScore, Feedback, Mo
 
 log = logging.getLogger(__name__)
 REFIT_LOCK_ID = 42_001
-RISK_FLOOR = 0.1  # risk = P(well) x (FLOOR + (1 - FLOOR) x danger); same as the ranker, ADR 0007
+RISK_FLOOR = 0.1  # risk = P(well) x (FLOOR + (1 - FLOOR) x danger); same as the ranker, ADR 0008
 MIN_LABELS = 4  # field labels (with vectors, both outcomes) before the head is trained
 PRIOR_LABELS = 20  # shrink toward the pipeline: head weight = n / (n + PRIOR_LABELS)
 FIELD_TRUTH = {"confirmed": 1.0, "no_well": 0.0}

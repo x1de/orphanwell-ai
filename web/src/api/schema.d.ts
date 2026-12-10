@@ -142,7 +142,7 @@ export interface components {
             cand_id: string;
             /**
              * Danger
-             * @description 0-1: what a leak here would reach (ADR 0007)
+             * @description 0-1: what a leak here would reach (ADR 0008)
              */
             danger: number | null;
             /** Dist Building M */
