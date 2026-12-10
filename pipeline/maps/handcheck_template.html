@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrphanWell AI: map hand-check</title>
+<style>
+:root{--bg:#fafaf7;--panel:#fff;--ink:#1c1917;--mute:#625a54;--line:#e4e0da;--red:#b42318;--ok:#1f6f43;--track:#ebe6e0;--sand:#f3dfc4}
+@media (prefers-color-scheme:dark){:root{--bg:#151618;--panel:#1c1d20;--ink:#f1efec;--mute:#a8a29b;--line:#2d2e32;--red:#f97066;--ok:#5fc48c;--track:#2d2e32;--sand:#3a2c1c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+.strata{display:flex;height:8px}.strata i{display:block}
+main{max-width:1100px;margin:0 auto;padding:18px 20px 60px}
+h1{font-size:26px;margin:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.spacer{flex:1}
+button{font:inherit;color:inherit;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-weight:600;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar{height:10px;background:var(--track);border-radius:3px;margin:14px 0 6px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.counts{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;color:var(--mute)}
+.counts b{color:var(--ink);font-size:18px}
+.verdict{font-weight:600}
+.card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:18px}
+@media(max-width:760px){.card{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.frame{position:relative}
+figure img{display:block;width:100%;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;border-radius:6px;background:#fff}
+.ring{position:absolute;left:50%;top:50%;border:3px solid #c81e1e;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+.meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-top:16px}
+.num{font-size:44px;font-weight:800;color:var(--red);line-height:1}
+.answer{font-weight:700;padding:2px 10px;border-radius:999px}
+.a-y{background:var(--ok);color:#fff}.a-n{background:var(--red);color:#fff}.a-u{background:var(--sand);color:var(--ink)}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.keys button{min-height:58px;font-size:17px}
+.keys .y{background:var(--ok);border-color:var(--ok);color:#fff}
+.keys .n{background:var(--red);border-color:var(--red);color:#fff}
+kbd{font:600 12px ui-monospace,monospace;padding:1px 6px;border:1px solid currentColor;border-radius:4px;margin-left:6px;opacity:.8}
+.nav{display:flex;gap:8px;margin-top:10px}
+details{margin-top:18px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+summary{cursor:pointer;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:12px}
+.grid button{padding:4px;min-height:0;display:grid;gap:2px;font-size:12px;border-width:3px}
+.grid img{width:100%;aspect-ratio:1;image-rendering:pixelated;border-radius:4px}
+.grid .y{border-color:var(--ok)}.grid .n{border-color:var(--red)}.grid .u{border-color:#d9a066}
+.grid .cur{outline:3px solid var(--ink);outline-offset:1px}
+.done{margin-top:18px;padding:14px 16px;border-left:4px solid var(--red);background:var(--sand);border-radius:6px}
+</style>
+</head>
+<body>
+<div class="strata"><i style="flex:5;background:#b42318"></i><i style="flex:3;background:#d9a066"></i><i style="flex:2;background:#7a6a58"></i><i style="flex:4;background:#3f4a55"></i></div>
+<main>
+<div class="top">
+  <h1>Map hand-check</h1>
+  <div role="group" aria-label="Whose detections" id="who"></div>
+  <span class="spacer"></span>
+  <button id="dl">Download CSV</button>
+</div>
+<div class="bar" aria-hidden="true"><i id="by" style="background:var(--ok)"></i><i id="bn" style="background:var(--red)"></i><i id="bu" style="background:#d9a066"></i></div>
+<div class="counts" aria-live="polite"><span><b id="cy">0</b> symbols</span><span><b id="cn">0</b> not</span><span><b id="cu">0</b> unsure</span><span><b id="cl">0</b> left</span><span class="verdict" id="verdict"></span></div>
+
+<div class="meta"><span class="num" id="num"></span><span id="ans"></span><span class="mute" id="info" style="color:var(--mute)"></span></div>
+<div class="card">
+  <figure><div class="frame"><img id="close" alt="Close-up, 100 m across, detection in the red ring"><span class="ring" id="rclose"></span></div><figcaption>Close-up · 100 m across</figcaption></figure>
+  <figure><div class="frame"><img id="wide" alt="Context, 300 m across, detection in the red ring"><span class="ring" id="rwide"></span></div><figcaption>Context · 300 m across</figcaption></figure>
+</div>
+<div class="keys">
+  <button class="y" data-a="y">Well symbol<kbd>Y</kbd></button>
+  <button class="n" data-a="n">Not a well symbol<kbd>N</kbd></button>
+  <button data-a="u">Unsure<kbd>U</kbd></button>
+</div>
+<div class="nav"><button id="prev">← Back</button><button id="next">Skip →</button><button id="nextOpen">Next unlabelled</button></div>
+<div id="done" class="done" hidden></div>
+
+<details>
+  <summary>What counts as a well symbol?</summary>
+  <p><b>Y:</b> the USGS oil or gas well symbol in the red ring: a small hollow circle (gas wells may have short rays around it). It can sit on a contour line or touch text.</p>
+  <p><b>N:</b> anything else in the ring: a letter or number loop (o, 0, 6, 9), a contour that closes on itself, a building square, a benchmark triangle, a pond, or empty map. Judge only what is inside the ring.</p>
+  <p><b>U:</b> really cannot tell. Unsure answers are left out of the score.</p>
+  <p>Plan rule (#17): if more than 10% of the labelled detections are N, we fine-tune the map model.</p>
+</details>
+<details open>
+  <summary>All crops (click one to jump to it)</summary>
+  <div class="grid" id="grid"></div>
+</details>
+</main>
+<script>
+const ITEMS = /*ITEMS*/[];
+const RINGS = /*RINGS*/{};
+for (const k of ['close', 'wide']) { const d = (RINGS[k] || 0.2) * 100 + '%'; const r = document.getElementById('r' + k); r.style.width = d; r.style.height = d; }
+const KEY = 'orphanwell-handcheck-' + (ITEMS.length ? ITEMS[0].sheet + ITEMS[0].x : '');
+const RANGES = { soham: [1, 100], rishi: [101, 200], all: [1, 1e9] };
+let labels = {}, who = 'soham', i = 0;
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); labels = s.labels || {}; who = s.who || who; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ labels, who })); } catch (e) {} };
+const list = () => ITEMS.filter(it => it.n >= RANGES[who][0] && it.n <= RANGES[who][1]);
+const $ = id => document.getElementById(id);
+
+const whoEl = $('who');
+for (const [k, label] of [['soham', 'Soham · 1–100'], ['rishi', 'Rishi · 101–200'], ['all', 'All']]) {
+  const b = document.createElement('button');
+  b.textContent = label; b.dataset.who = k;
+  b.onclick = () => { who = k; i = firstOpen(); save(); render(); };
+  whoEl.appendChild(b);
+}
+const grid = $('grid');
+function firstOpen() { const l = list(); const j = l.findIndex(it => !labels[it.n]); return j < 0 ? 0 : j; }
+
+function render() {
+  const l = list();
+  for (const b of whoEl.children) b.setAttribute('aria-pressed', String(b.dataset.who === who));
+  if (!l.length) { $('num').textContent = '–'; return; }
+  i = Math.max(0, Math.min(i, l.length - 1));
+  const it = l[i], a = labels[it.n];
+  $('num').textContent = '#' + it.n;
+  $('ans').innerHTML = a ? `<span class="answer a-${a}">${{ y: 'Well symbol', n: 'Not a symbol', u: 'Unsure' }[a]}</span>` : '';
+  $('info').textContent = `${i + 1} of ${l.length} · ${it.sheet.replace(/^PA_(.*)_\d+_(\d{4})_24000_geo$/, '$1 $2').replace(/_/g, ' ')} · model confidence ${it.conf}`;
+  $('close').src = it.close; $('wide').src = it.wide;
+  const c = { y: 0, n: 0, u: 0 };
+  for (const x of l) if (labels[x.n]) c[labels[x.n]]++;
+  const left = l.length - c.y - c.n - c.u;
+  $('cy').textContent = c.y; $('cn').textContent = c.n; $('cu').textContent = c.u; $('cl').textContent = left;
+  for (const k of ['y', 'n', 'u']) $('b' + k).style.width = (100 * c[k] / l.length) + '%';
+  const scored = c.y + c.n, pctN = scored ? Math.round(100 * c.n / scored) : 0;
+  $('verdict').textContent = scored ? `${pctN}% not symbols → ${pctN > 10 ? 'fine-tune (over 10%)' : 'no fine-tune needed (10% or less)'}` : '';
+  $('done').hidden = left > 0;
+  $('done').innerHTML = `All ${l.length} labelled. Click <b>Download CSV</b> and save it over <code>data/maps/handcheck/handcheck.csv</code>, or send it to Rishi.`;
+  grid.innerHTML = '';
+  l.forEach((x, j) => {
+    const b = document.createElement('button');
+    b.className = (labels[x.n] || '') + (j === i ? ' cur' : '');
+    b.innerHTML = `<img src="${x.close}" alt=""><span>#${x.n}</span>`;
+    b.setAttribute('aria-label', `Crop ${x.n}` + (labels[x.n] ? `, labelled ${labels[x.n]}` : ''));
+    b.onclick = () => { i = j; render(); window.scrollTo({ top: 0 }); };
+    grid.appendChild(b);
+  });
+}
+function answer(a) {
+  const l = list(); if (!l.length) return;
+  labels[l[i].n] = a; save();
+  const j = l.findIndex((x, k) => k > i && !labels[x.n]);
+  i = j < 0 ? Math.min(i + 1, l.length - 1) : j;
+  render();
+}
+document.querySelectorAll('.keys button').forEach(b => b.onclick = () => answer(b.dataset.a));
+$('prev').onclick = () => { i--; render(); };
+$('next').onclick = () => { i++; render(); };
+$('nextOpen').onclick = () => { i = firstOpen(); render(); };
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'y' || k === 'n' || k === 'u') { e.preventDefault(); answer(k); }
+  else if (e.key === 'ArrowLeft') { i--; render(); }
+  else if (e.key === 'ArrowRight') { i++; render(); }
+});
+$('dl').onclick = () => {
+  const rows = [['n', 'sheet', 'conf', 'x', 'y', 'is_symbol']];
+  for (const it of ITEMS) rows.push([it.n, it.sheet, it.conf, it.x, it.y, labels[it.n] || '']);
+  const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'handcheck.csv'; a.click();
+};
+i = firstOpen();
+render();
+</script>
+</body>
+</html>
