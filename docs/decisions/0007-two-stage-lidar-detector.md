@@ -124,6 +124,13 @@ about twice Warren's listed-well density) to `peaks.parquet`. The verifiers stay
 comparison baseline in `eval/evaluate.py`. Validation AP was still rising at epoch 30,
 so longer training and the extra counties are the next tests.
 
+Tried after the switch, on the same whole val tiles (modern found at 30 m, 1x / 2x):
+30 more epochs from e30 overfit (41% / 56%, AP@30 0.089). Adding about 21,000 chips from
+Venango, McKean and Clarion gave 39% / 51% (AP@30 0.085), and a 10-epoch Warren
+fine-tune of that model 39% / 49% (0.088). Both scored *higher* than e30 on the chip
+check used for epoch selection (0.063-0.065 vs 0.054), so models are judged on whole
+tiles only. `unet_e30` stays the detector.
+
 ## Consequences
 - Precision at the top of the list is what the product shows users, and it rises about 4x over the U-Net.
   Recall stays capped by wells that have nothing to see at the surface.
