@@ -72,7 +72,11 @@ export default function App() {
           <section className="band" aria-label="Summary">
             <p className="headline">
               {rows.length} candidate wells in Warren County.{' '}
-              <em>{urgent > 0 ? `${urgent} need a plug now.` : `${known} are on the DEP list.`}</em>
+              <em>
+                {urgent > 0
+                  ? `${urgent} ${urgent === 1 ? 'needs' : 'need'} a plug now.`
+                  : `${known} ${known === 1 ? 'is' : 'are'} on the DEP list.`}
+              </em>
             </p>
             <dl className="kpis">
               <div>
