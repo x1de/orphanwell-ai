@@ -38,12 +38,16 @@ number here first, then in the texts. Checked on Dec 10, 2026.
 | LiDAR U-Net alone, same test | precision@100 11%, AP 0.057 | PR #48 |
 | Chance on the same test | 6% | PR #48 |
 | Hough map baseline, test block, 50 m cutoff | 845 symbols, map recall 0.119, matched share 0.263, median location error 37.8 m | PR #41 |
+| LBNL U-Net map reader, test block, 50 m cutoff | 1,336 symbols, map recall **0.185**, matched share 0.297, median location error **27.5 m** (Hough on the same run: 0.119, 0.263, 37.8 m) | `eval.maps`, county run of Dec 10 (PR #70) |
+| County-wide map run, all of Warren | U-Net 8,540 symbols on 21 sheets (26 min on a laptop-class CPU); Hough 2,297 on 22 sheets | PR #70 |
+| One real oil field near Youngsville (video shot 04) | 51 U-Net symbols on the 1969 sheet in a 2.4 × 1.35 km frame; **29 of 51 have no DEP well on record within 50 m**; 7 of the other 22 are on DEP's Abandoned List | DEP well layer of Dec 10, nearest well to each symbol; frame centred at UTM 17N 640692 E, 4633829 N |
 
 ## Open numbers (#11, Rishi)
 
 The texts mark each of these as `[...]`. Fill them here first.
 
-- [ ] U-Net map reader on the test block: map recall, matched share, median location error, and the same three for the Claude vision baseline (`python -m eval.maps`)
+- [x] U-Net map reader on the test block (done Dec 10, table above)
+- [ ] Claude vision baseline on the same test block (`eval.maps` with the vision run)
 - [ ] Hand-check precision of map detections (#17, 200 crops)
 - [ ] Final LiDAR numbers on the **test** block, if they differ from the validation block
 - [ ] Stacker reliability: Brier score (`rank.stack`)
