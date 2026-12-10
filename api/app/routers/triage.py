@@ -1,4 +1,4 @@
-"""Triage agent verdicts in, crew-day route out (ADR 0009)."""
+"""Triage agent verdicts in, crew-day route out (ADR 0010)."""
 
 from math import asin, cos, radians, sin, sqrt
 from typing import Annotated

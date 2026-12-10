@@ -1,4 +1,4 @@
-# 0007. Risk is likelihood times danger
+# 0008. Risk is likelihood times danger
 
 - Status: accepted
 - Date: 2026-12-08

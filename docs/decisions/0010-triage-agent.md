@@ -1,4 +1,4 @@
-# 0009. Claude triage agent: demote only, scored on the validation block
+# 0010. Claude triage agent: demote only, scored on the validation block
 
 - Status: accepted
 - Date: 2026-12-08
