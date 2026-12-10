@@ -5,7 +5,7 @@ still open in `facts.md` (#11). Every other number has a source in `facts.md`.
 
 ## Problem/opportunity statement (limit 300 words)
 
-Pennsylvania drilled America's first commercial oil well in 1859, and many wells since then were abandoned without a plug or a record. The Department of Environmental Protection (DEP) estimates that 100,000 to 560,000 abandoned oil and gas wells are still unaccounted for, on top of about 27,000 orphan and abandoned wells it already tracks. Unplugged wells can leak methane and brine into the air, drinking water and streams; abandoned wells may produce 5–8% of the state's human-caused methane. In October 2026 DEP plugged its 500th well under the current administration. It had been leaking gas in a residential neighborhood.
+Pennsylvania drilled America's first commercial oil well in 1859, and many wells since then were abandoned without a plug or a record. The Department of Environmental Protection (DEP) estimates that 100,000 to 560,000 abandoned oil and gas wells are still unaccounted for, on top of about 27,000 orphan and abandoned wells it already tracks. Unplugged wells can leak methane and brine into the air, drinking water and streams; abandoned wells may produce 4–7% of the state's human-caused methane. In October 2026 DEP plugged its 500th well under the current administration. It had been leaking gas in a residential neighborhood.
 
 Money is no longer the main limit: Pennsylvania has received about $216 million in federal plugging grants. Finding wells is. DEP can only plug a well it can locate, and today it depends on landowner reports, old paper records and slow field surveys. A plug costs about $92,000 and a field check takes a crew day, yet no list ranks suspected wells by how likely they are to be real and how much harm they would do.
 
@@ -47,7 +47,7 @@ The prototype covers one county, Warren. The MVP needs the same public layers fo
 
 Map reader: LBNL's U-Net (TensorFlow) segments well symbols on 256-pixel map tiles with a 25-pixel overlap, so a symbol on a tile edge is found once. We compare it with two baselines: an OpenCV Hough circle detector (no learning) and Claude vision on the same tiles. Symbols within the measured cutoff of a DEP-registered well are set aside as already known.
 
-LiDAR detector, in two stages: a training-free filter finds flat 4 m pads inside sloped rings, and two verifiers rescore each candidate (a ResNet-34 encoder with a linear head, PyTorch and segmentation_models_pytorch, seeing 64 m and 128 m around the spot). On a held-out validation block, 54% of its top 100 sites match a recorded DEP well, against 11% for a plain U-Net and 6% by chance.
+LiDAR detector, in two stages: a training-free filter finds flat 4 m pads inside sloped rings, and two verifiers rescore each candidate (a ResNet-34 encoder with a linear head, PyTorch and segmentation_models_pytorch, seeing 64 m and 128 m around the spot). On held-out land, it finds 43% of modern DEP-listed wells within 30 m (54% with two guesses per well), up from 33% and 38% for our first model.
 
 Fusion and ranking: a logistic stacker merges map and LiDAR evidence into one calibrated chance that a site is a well (Brier score [...]). Risk = chance × (0.1 + 0.9 × danger), where danger weights distance to water wells, buildings and streams 4:3:2, the receptors DEP already uses to prioritize orphan wells. Each site gets a next step and an expected cost; a budget planner picks the sites that remove the most risk per dollar, and a crew-day router orders the stops.
 

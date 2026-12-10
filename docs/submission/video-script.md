@@ -3,7 +3,7 @@
 Limit: 5:00. The rubric scores innovation, impact, UX and accessibility, ethics, and
 feasibility equally, and the video must show the prototype working. The voice-over is
 about 400 words (about 3 minutes at a calm pace), so the demo has room for pauses while
-the screen changes. Numbers come from `facts.md`; `[...]`
+the screen changes. Rishi's production script (PR #69 comment) is the fuller version of this one. Numbers come from `facts.md`; `[...]`
 is still open (#11).
 
 ## Script
@@ -17,7 +17,7 @@ is still open (#11).
 | 2:00–3:10 | **Live demo, Ranked sites:** headline and key numbers; click site #1; the figures grid; "Why it is here"; the map crop and LiDAR picture; the agent check and draft work order | "This is Warren County. Each site has a risk score, a next step and an expected cost. Site one: a [...] percent chance it is a well, [...] meters from a drinking-water well. Here is why it is on the list: the old map symbol and the LiDAR pad. Our AI agent checked it too, and drafted the work order for the crew." | Demo, UX |
 | 3:10–3:40 | **Live demo, Budget plan:** type $1,000,000; the plan totals; the baseline line | "With one million dollars, OrphanWell picks the sites that remove the most risk per dollar: [...] percent of the county's risk, against [...] percent if you just go down the list." | Demo, impact |
 | 3:40–4:05 | **Live demo, Crew day:** stops in driving order; "Print work orders". Then site #3: tap **Leaking**; the What changed banner appears | "The crew gets its stops in driving order, with a work order for each. In the field, they tap what they found. Watch: we report a leak, and within seconds the ranking refits and tells us what changed." | Demo, feasibility |
-| 4:05–4:30 | Results card: LiDAR 54% of the top 100 match a DEP well vs 6% by chance; the map reader vs the Hough baseline; [...] | "Does it work? On land the model never saw in training, 54 percent of the LiDAR detector's top 100 sites match a recorded well, against 6 percent by chance. And that is a conservative score, because a truly undocumented well counts as a miss." | Innovation, feasibility |
+| 4:05–4:30 | Results card: modern wells found within 30 m, 43% (2 guesses: 54%) vs first model 33% (38%); map reader 18.5% vs Hough 11.9%; blind aerial check: 12 of 22 top "misses" show a well pad | "Does it work? On land the model never saw, it finds 43 percent of the modern wells DEP has on file, and 54 percent with two guesses, up from 33 and 38 percent with our first model. And in a blind check of aerial photos, more than half of the top sites we count as misses showed a well pad. So these numbers are conservative." | Innovation, feasibility |
 | 4:30–4:45 | Text: "DEP and contractors only · no addresses or owner names · the agent can only lower a score · field results always win" | "We built it to be safe. It is not a public map. We store no addresses or owner names. The agent can only lower a site's score, never remove it, and a crew's result always wins." | Ethics |
 | 4:45–5:00 | Statewide map of USGS map sheets; text: "Next: every county · field results from DEP · PRIMO export" | "Next, every county in Pennsylvania, then other states with old maps. We are OrphanWell AI: finding the wells, so they can be plugged." | Feasibility, impact |
 
