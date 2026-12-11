@@ -8,6 +8,16 @@ data/
 *.pt
 *.pth
 *.ckpt
+*.onnx
+*.keras
+*.pkl
+*.joblib
+*.npz
+*.npy
+# Pipeline outputs and local scratch
+out/
+runs/
+*.zip
 
 .env
 .venv/
