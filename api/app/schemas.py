@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.actions import Action
+
 CandidateKind = Literal["map", "lidar", "known_orphan"]
 Outcome = Literal["confirmed", "no_well", "inaccessible"]
 
@@ -25,6 +27,11 @@ class CandidateProperties(BaseModel):
     dist_stream_m: float | None
     danger: float | None = Field(description="0-1: what a leak here would reach (ADR 0008)")
     in_mined_area: bool
+    action: Action | None
+    action_label: str | None
+    expected_cost_usd: float | None = Field(
+        description="Check cost plus P(well) x plugging cost (ADR 0009)"
+    )
 
 
 class CandidateFeature(BaseModel):
@@ -57,3 +64,15 @@ class FeedbackOut(BaseModel):
     feedback_id: uuid.UUID
     created_at: datetime
     refit_queued: bool
+
+
+class Plan(BaseModel):
+    budget_usd: float
+    spent_usd: float = Field(description="Expected spend: checks plus P(well) x plugging")
+    expected_wells: float = Field(description="Expected number of real wells among the sites")
+    risk_covered: float = Field(description="Sum of risk scores of the chosen sites")
+    risk_covered_by_rank: float = Field(
+        description="Risk covered by the same budget spent straight down the risk ranking"
+    )
+    risk_total: float = Field(description="Sum of risk scores of every site that needs action")
+    sites: list[CandidateFeature] = Field(description="Chosen sites, in funding order")

@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.actions import recommend
 from app.db import SessionLocal
 from app.models import Candidate, CandidateFeature, CandidateScore, ModelRun
 
@@ -80,6 +81,9 @@ def seed(path: str) -> uuid.UUID:
                     set_={k: v for k, v in values.items() if k != "cand_id"},
                 )
             )
+            action = recommend(
+                p["kind"], p["probability"], p.get("danger"), None, p.get("in_mined_area", False)
+            )
             session.add(
                 CandidateScore(
                     run_id=run.run_id,
@@ -88,6 +92,7 @@ def seed(path: str) -> uuid.UUID:
                     risk_score=p["risk_score"],
                     rank=p["rank"],
                     reasons=p.get("reasons", []),
+                    action=action,
                 )
             )
             if p.get("vector"):

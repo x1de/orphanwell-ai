@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan */
+        get: operations["plan_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -138,6 +155,10 @@ export interface components {
         };
         /** CandidateProperties */
         CandidateProperties: {
+            /** Action */
+            action: ("plug_urgent" | "methane_test" | "plug" | "ground_visit" | "drone_check" | "landowner" | "none") | null;
+            /** Action Label */
+            action_label: string | null;
             /** Cand Id */
             cand_id: string;
             /**
@@ -151,6 +172,11 @@ export interface components {
             dist_stream_m: number | null;
             /** Dist Water Well M */
             dist_water_well_m: number | null;
+            /**
+             * Expected Cost Usd
+             * @description Check cost plus P(well) x plugging cost (ADR 0009)
+             */
+            expected_cost_usd: number | null;
             /** In Mined Area */
             in_mined_area: boolean;
             /**
@@ -205,6 +231,41 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Plan */
+        Plan: {
+            /** Budget Usd */
+            budget_usd: number;
+            /**
+             * Expected Wells
+             * @description Expected number of real wells among the sites
+             */
+            expected_wells: number;
+            /**
+             * Risk Covered
+             * @description Sum of risk scores of the chosen sites
+             */
+            risk_covered: number;
+            /**
+             * Risk Covered By Rank
+             * @description Risk covered by the same budget spent straight down the risk ranking
+             */
+            risk_covered_by_rank: number;
+            /**
+             * Risk Total
+             * @description Sum of risk scores of every site that needs action
+             */
+            risk_total: number;
+            /**
+             * Sites
+             * @description Chosen sites, in funding order
+             */
+            sites: components["schemas"]["CandidateFeature"][];
+            /**
+             * Spent Usd
+             * @description Expected spend: checks plus P(well) x plugging
+             */
+            spent_usd: number;
         };
         /** Point */
         Point: {
@@ -401,6 +462,38 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    plan_plan_get: {
+        parameters: {
+            query?: {
+                /** @description Dollars to spend */
+                budget_usd?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

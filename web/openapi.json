@@ -102,6 +102,37 @@
       },
       "CandidateProperties": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plug_urgent",
+                  "methane_test",
+                  "plug",
+                  "ground_visit",
+                  "drone_check",
+                  "landowner",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "action_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Label"
+          },
           "cand_id": {
             "title": "Cand Id",
             "type": "string"
@@ -151,6 +182,18 @@
             ],
             "title": "Dist Water Well M"
           },
+          "expected_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Check cost plus P(well) x plugging cost (ADR 0009)",
+            "title": "Expected Cost Usd"
+          },
           "in_mined_area": {
             "title": "In Mined Area",
             "type": "boolean"
@@ -195,7 +238,10 @@
           "dist_building_m",
           "dist_stream_m",
           "danger",
-          "in_mined_area"
+          "in_mined_area",
+          "action",
+          "action_label",
+          "expected_cost_usd"
         ],
         "title": "CandidateProperties",
         "type": "object"
@@ -297,6 +343,58 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Plan": {
+        "properties": {
+          "budget_usd": {
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "expected_wells": {
+            "description": "Expected number of real wells among the sites",
+            "title": "Expected Wells",
+            "type": "number"
+          },
+          "risk_covered": {
+            "description": "Sum of risk scores of the chosen sites",
+            "title": "Risk Covered",
+            "type": "number"
+          },
+          "risk_covered_by_rank": {
+            "description": "Risk covered by the same budget spent straight down the risk ranking",
+            "title": "Risk Covered By Rank",
+            "type": "number"
+          },
+          "risk_total": {
+            "description": "Sum of risk scores of every site that needs action",
+            "title": "Risk Total",
+            "type": "number"
+          },
+          "sites": {
+            "description": "Chosen sites, in funding order",
+            "items": {
+              "$ref": "#/components/schemas/CandidateFeature"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "spent_usd": {
+            "description": "Expected spend: checks plus P(well) x plugging",
+            "title": "Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "budget_usd",
+          "spent_usd",
+          "expected_wells",
+          "risk_covered",
+          "risk_covered_by_rank",
+          "risk_total",
+          "sites"
+        ],
+        "title": "Plan",
         "type": "object"
       },
       "Point": {
@@ -659,6 +757,52 @@
         "summary": "Health",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/plan": {
+      "get": {
+        "operationId": "plan_plan_get",
+        "parameters": [
+          {
+            "description": "Dollars to spend",
+            "in": "query",
+            "name": "budget_usd",
+            "required": false,
+            "schema": {
+              "default": 1000000,
+              "description": "Dollars to spend",
+              "exclusiveMinimum": 0,
+              "title": "Budget Usd",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan",
+        "tags": [
+          "plan"
         ]
       }
     }
