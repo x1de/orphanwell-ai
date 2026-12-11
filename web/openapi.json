@@ -56,6 +56,16 @@
           "properties": {
             "$ref": "#/components/schemas/CandidateProperties"
           },
+          "triage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "const": "Feature",
             "default": "Feature",
@@ -473,6 +483,62 @@
         "title": "Role",
         "type": "string"
       },
+      "Route": {
+        "properties": {
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RouteStop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "total_km": {
+            "description": "Straight-line km; roads add roughly a third",
+            "title": "Total Km",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_km",
+          "stops"
+        ],
+        "title": "Route",
+        "type": "object"
+      },
+      "RouteStop": {
+        "properties": {
+          "leg_km": {
+            "description": "Straight-line km from the previous stop",
+            "title": "Leg Km",
+            "type": "number"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "site": {
+            "$ref": "#/components/schemas/CandidateFeature"
+          },
+          "work_order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "leg_km",
+          "site",
+          "work_order"
+        ],
+        "title": "RouteStop",
+        "type": "object"
+      },
       "RunSummary": {
         "properties": {
           "kind": {
@@ -520,6 +586,114 @@
         "title": "RunSummary",
         "type": "object"
       },
+      "TriageIn": {
+        "properties": {
+          "cand_id": {
+            "title": "Cand Id",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "lookalike": {
+            "title": "Lookalike",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "keep",
+              "demote"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "work_order": {
+            "$ref": "#/components/schemas/WorkOrder"
+          }
+        },
+        "required": [
+          "cand_id",
+          "verdict",
+          "lookalike",
+          "confidence",
+          "reason",
+          "work_order",
+          "model"
+        ],
+        "title": "TriageIn",
+        "type": "object"
+      },
+      "TriageOut": {
+        "properties": {
+          "cand_id": {
+            "title": "Cand Id",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "lookalike": {
+            "title": "Lookalike",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "keep",
+              "demote"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "work_order": {
+            "$ref": "#/components/schemas/WorkOrder"
+          }
+        },
+        "required": [
+          "cand_id",
+          "verdict",
+          "lookalike",
+          "confidence",
+          "reason",
+          "work_order",
+          "model",
+          "created_at"
+        ],
+        "title": "TriageOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -558,6 +732,40 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkOrder": {
+        "properties": {
+          "access": {
+            "title": "Access",
+            "type": "string"
+          },
+          "bring": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bring",
+            "type": "array"
+          },
+          "check": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Check",
+            "type": "array"
+          },
+          "safety": {
+            "title": "Safety",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "bring",
+          "check",
+          "safety"
+        ],
+        "title": "WorkOrder",
         "type": "object"
       }
     }
@@ -892,6 +1100,52 @@
         ]
       }
     },
+    "/route": {
+      "get": {
+        "description": "A crew day: the n highest-risk sites that need someone on site, in nearest-next\norder from the top one. Straight-line legs; good enough to group a day's visits.",
+        "operationId": "route_route_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Route"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Route",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
     "/runs/latest": {
       "get": {
         "description": "The run the app is showing, with what changed if it was a refit.",
@@ -911,6 +1165,55 @@
         "summary": "Latest Run",
         "tags": [
           "feedback"
+        ]
+      }
+    },
+    "/triage": {
+      "post": {
+        "operationId": "post_triage_triage_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-role",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Role",
+              "default": "reviewer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/TriageIn"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Triage",
+        "tags": [
+          "triage"
         ]
       }
     }

@@ -22,7 +22,7 @@ from app.actions import recommend
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Candidate, CandidateFeature, CandidateScore, Feedback, ModelRun
-from app.queries import latest_scored_run
+from app.queries import latest_scored_run, latest_verdicts
 
 log = logging.getLogger(__name__)
 REFIT_LOCK_ID = 42_001
@@ -36,6 +36,7 @@ REPORT_LINE = {
     "no_well": "Field report: no well found",
     "inaccessible": "Field report: crew could not get access",
 }
+DEMOTE_FACTOR = 0.5  # a site the triage agent doubts keeps half its risk (ADR 0010)
 N_MOVES = 10  # biggest rank moves kept in the "what changed" summary
 
 
@@ -148,9 +149,26 @@ def refit(session: Session) -> None:
     }
     danger = np.array([cands[s.cand_id].danger or 0.0 for s in scores])
     risk = new_p * (RISK_FLOOR + (1 - RISK_FLOOR) * danger)
+    # The agent may only push a site down, and only until a crew has reported on it.
+    verdicts = latest_verdicts(session)
+    agent_line = {
+        c: f"Agent check: may be a {v.lookalike.replace('_', ' ')}. {v.reason}"
+        if v.verdict == "demote" and c not in known
+        else f"Agent check: consistent with a well. {v.reason}"
+        for c, v in verdicts.items()
+        if c not in outcome_of
+    }
+    demoted = {
+        c
+        for c, v in verdicts.items()
+        if v.verdict == "demote" and c not in outcome_of and c not in known
+    }
+    risk = risk * np.array([DEMOTE_FACTOR if s.cand_id in demoted else 1.0 for s in scores])
     new_rank = {scores[i].cand_id: r for r, i in enumerate(np.argsort(-risk), 1)}
     p_now = {s.cand_id: float(new_p[i]) for i, s in enumerate(scores)}
-    summary, moves = explain(prev, new_rank, p_now, outcome_of, len(labelled), head_trained)
+    summary, moves = explain(
+        prev, new_rank, p_now, outcome_of, len(labelled), head_trained, agent_line
+    )
     run = ModelRun(
         kind="refit",
         notes=summary,
@@ -166,9 +184,11 @@ def refit(session: Session) -> None:
         reasons = [re.sub(r"^\d+% likely", f"{new_p[i]:.0%} likely", r) for r in s.reasons]
         if s.cand_id in outcome_of:
             reasons.insert(0, REPORT_LINE[outcome_of[s.cand_id]])
+        elif s.cand_id in agent_line:
+            reasons.insert(0, agent_line[s.cand_id])
         c = cands[s.cand_id]
         action = recommend(c.kind, float(new_p[i]), c.danger, outcome_of.get(s.cand_id),
-                           c.in_mined_area)  # fmt: skip
+                           c.in_mined_area, doubted=s.cand_id in demoted)  # fmt: skip
         session.add(
             CandidateScore(run_id=run.run_id, cand_id=s.cand_id, probability=float(new_p[i]),
                            risk_score=float(risk[i]), rank=rank, reasons=reasons, action=action)
@@ -184,25 +204,34 @@ def explain(
     outcome_of: dict[str, str],
     n_trained: int,
     head_trained: bool,
+    agent_line: dict[str, str],
 ) -> tuple[str, list[dict[str, object]]]:
     """Plain-English summary of this refit and the sites that moved most."""
     counts = {o: list(outcome_of.values()).count(o) for o in REPORT_LINE}
     names = {"confirmed": "found", "leaking": "leaking", "no_well": "no well",
              "inaccessible": "no access"}  # fmt: skip
     parts = [f"{n} {names[o]}" for o, n in counts.items() if n]
-    text_ = f"Re-ranked with {len(outcome_of)} field report(s) ({', '.join(parts) or 'none'})."
-    if counts["inaccessible"]:
-        text_ += " Sites the crew could not reach were not used as labels."
-    if head_trained:
+    text_ = "Re-ranked."
+    if outcome_of:
+        text_ += f" Used {len(outcome_of)} field report(s) ({', '.join(parts)})."
+        if counts["inaccessible"]:
+            text_ += " Sites the crew could not reach were not used as labels."
+        if head_trained:
+            text_ += (
+                f" The model retrained on {n_trained} found/no-well results, so unvisited"
+                " sites that look like the found ones moved up and look-alikes of the empty"
+                " ones moved down."
+            )
+        else:
+            text_ += (
+                " Only the reported sites changed: the model retrains once it has at least"
+                f" {MIN_LABELS} found/no-well results with both outcomes."
+            )
+    if agent_line:
+        n_doubt = sum(line.startswith("Agent check: may be") for line in agent_line.values())
         text_ += (
-            f" The model retrained on {n_trained} found/no-well results, so unvisited sites"
-            " that look like the found ones moved up and look-alikes of the empty ones"
-            " moved down."
-        )
-    else:
-        text_ += (
-            f" Only the reported sites changed: the model retrains once it has at least"
-            f" {MIN_LABELS} found/no-well results with both outcomes."
+            f" The triage agent checked {len(agent_line)} unvisited site(s) and doubted"
+            f" {n_doubt}; each doubted site keeps half its risk until a crew reports."
         )
     moves = []
     for cand_id, rank in new_rank.items():
@@ -211,6 +240,8 @@ def explain(
             continue
         if cand_id in outcome_of:
             why = REPORT_LINE[outcome_of[cand_id]]
+        elif cand_id in agent_line and agent_line[cand_id].startswith("Agent check: may be"):
+            why = agent_line[cand_id]
         elif abs(new_p[cand_id] - old.probability) >= 0.01:
             why = "Looks like sites crews " + (
                 "found wells at" if new_p[cand_id] > old.probability else "found empty"

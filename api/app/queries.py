@@ -5,7 +5,7 @@ from sqlalchemy import Select, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.actions import LABELS, expected_cost
-from app.models import Candidate, CandidateScore, ModelRun
+from app.models import Candidate, CandidateScore, ModelRun, TriageVerdict
 from app.schemas import CandidateFeature, CandidateProperties, Point
 
 
@@ -52,3 +52,13 @@ def to_feature(cand: Candidate, score: CandidateScore, lon: float, lat: float) -
             else None,
         ),
     )
+
+
+def latest_verdicts(
+    session: Session, cand_ids: list[str] | None = None
+) -> dict[str, TriageVerdict]:
+    """The triage agent's latest verdict per site."""
+    stmt = select(TriageVerdict).order_by(TriageVerdict.created_at)
+    if cand_ids is not None:
+        stmt = stmt.where(TriageVerdict.cand_id.in_(cand_ids))
+    return {v.cand_id: v for v in session.scalars(stmt)}

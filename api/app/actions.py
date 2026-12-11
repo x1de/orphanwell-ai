@@ -37,7 +37,12 @@ LABELS: dict[Action, str] = {
 
 
 def recommend(
-    kind: str, probability: float, danger: float | None, outcome: str | None, mined: bool
+    kind: str,
+    probability: float,
+    danger: float | None,
+    outcome: str | None,
+    mined: bool,
+    doubted: bool = False,
 ) -> Action:
     if outcome == "leaking":
         return "plug_urgent"
@@ -49,7 +54,9 @@ def recommend(
         return "landowner"
     if kind == "known_orphan":
         return "methane_test" if (danger or 0) >= HIGH_DANGER else "plug"
-    if probability >= LIKELY and not mined:  # mine features also read as steel: fly first
+    # Fly first where a magnetometer can settle it cheaply: mine features also read as
+    # steel, and the triage agent may have seen a look-alike.
+    if probability >= LIKELY and not mined and not doubted:
         return "ground_visit"
     return "drone_check"
 

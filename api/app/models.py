@@ -111,3 +111,20 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String, nullable=False)  # view | export | feedback
     cand_id: Mapped[str | None] = mapped_column(String)
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class TriageVerdict(Base):
+    """The triage agent's check of a site (ADR 0010). Append-only; the latest per site
+    counts. It can only demote, and a field report overrides it."""
+
+    __tablename__ = "triage_verdicts"
+
+    verdict_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
+    cand_id: Mapped[str] = mapped_column(ForeignKey("candidates.cand_id"), nullable=False)
+    verdict: Mapped[str] = mapped_column(String, nullable=False)  # keep | demote
+    lookalike: Mapped[str] = mapped_column(String, nullable=False)
+    confidence: Mapped[str] = mapped_column(String, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    work_order: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    model: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
