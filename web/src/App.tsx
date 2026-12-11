@@ -64,7 +64,7 @@ export default function App() {
             <option value="reviewer">DEP reviewer</option>
             <option value="contractor">Plugging contractor</option>
           </select>
-          <button className="theme" onClick={toggleTheme}>
+          <button className="theme" onClick={(e) => toggleTheme(e)}>
             {theme === 'dark' ? 'Light mode' : 'Dark mode'}
           </button>
         </header>

@@ -104,6 +104,8 @@ export function WhyPanel({ candId, onClose }: { candId: string; onClose: () => v
         Could not load this site.
       </section>
     )
+  // pipeline/assets.py writes aerial.png beside map.png; the API has no field for it yet.
+  const aerial = c.map_crop_url?.replace(/\/map\.png$/, '/aerial.png')
   const p = c.properties
   const kind = KINDS[p.kind]
 
@@ -153,6 +155,13 @@ export function WhyPanel({ candId, onClose }: { candId: string; onClose: () => v
       <div className="pictures">
         <Picture src={c.map_crop_url} alt="Historic map crop" caption="Historic map" />
         <Picture src={c.lidar_chip_url} alt="LiDAR hillshade" caption="LiDAR hillshade · 1 m" />
+        {aerial && (
+          <Picture
+            src={aerial}
+            alt="Aerial photo of the site today"
+            caption="Today · aerial photo"
+          />
+        )}
       </div>
       {c.triage && <AgentCheck t={c.triage} />}
       <h3>Field result</h3>

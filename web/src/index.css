@@ -76,6 +76,12 @@ button:disabled {
   opacity: 0.6;
   cursor: default;
 }
+/* Theme switch: a circle grows from the button (see theme.ts); no cross-fade under it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 :focus-visible {
   outline: 3px solid var(--red);
   outline-offset: 2px;
@@ -332,7 +338,7 @@ button:disabled {
 }
 .pictures {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-top: 16px;
 }
