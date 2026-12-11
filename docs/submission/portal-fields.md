@@ -1,0 +1,25 @@
+# NAIC portal fields: OrphanWell AI (paste-ready)
+
+## Focus area
+Environment (Health is the second choice, if only one can be picked).
+
+## One line summary (64 of 65 characters)
+Hidden oil wells leak gas. Our AI finds them and ranks the risk.
+
+## Inspiration
+Pennsylvania has been drilling for oil and gas since 1859, and a lot of those old wells were simply walked away from. The state already tracks more than 27,000 abandoned wells, but historical drilling records suggest that somewhere between 100,000 and 560,000 more were never recorded at all. That matters because an unsealed well can leak methane into the air and, in the worst cases, let gas seep into homes and drinking water, and about 22% of the state's documented abandoned wells sit within 100 meters of a building. What stood out to us is that the state can only plug a well (seal it with cement) once it knows the well exists, so right now most of these wells are found only after something goes wrong, like a leak or a worried landowner's call. We wanted to flip that around and find the dangerous ones first.
+
+## What it does
+OrphanWell AI finds old oil and gas wells that are missing from state records, ranks them by danger, and plans which ones crews should visit first. It works as a small team of AI agents, each handling one part of the job a state planner does today by hand.
+
+Two AI detection models do the searching and feed a triage agent and a planner agent. One model scans the small well symbols printed on old government topographic maps, and the other scans LiDAR, a laser scan from aircraft that shows the flat drill pads old wells left behind, even under trees. Once the models have a list of likely sites, the triage agent takes a closer look at each of the top ones. Using its own tools, it pulls up the old map, the LiDAR view and any nearby records, decides whether the site still looks like a well, and drafts a work order so the crew knows what to bring and what to check.
+
+From there, the planner agent ranks the newly found sites together with the state's list of orphan wells (abandoned wells with no owner left to pay for sealing them). The ranking is by risk, meaning how likely a site is to be a well and how close it is to water wells, homes and streams, and the planner turns it into a budget plan and a day of stops in driving order. When a crew reports what they found, the whole ranking updates within seconds, so every visit makes the next one smarter. Throughout all of this, people stay in charge: the triage agent can only lower a site's risk score, never remove a site from the list, and a crew's report always has the final word. Right now, the prototype covers Warren County, Pennsylvania.
+
+## How we built it
+The two detection models are image-reading AI models called U-Nets. The map model builds on a public model from Lawrence Berkeley National Lab, and it picked out 8,540 well symbols across 21 Warren County map sheets in about 26 minutes. The LiDAR model is one we trained ourselves on an RTX 4060 laptop GPU, which took about an hour. The triage agent is a large language model that can call tools to view map and terrain images and look up nearby records, and its limits are enforced in our code rather than left to the prompt. Everything runs on free public data from the U.S. Geological Survey, the state and FEMA, and the app itself is built with Python, FastAPI, a PostGIS database and React.
+
+The two models are designed to cover for each other, and the way we score them is deliberately strict. Many old wells were never drawn on any map, and many left no visible pad, so even a perfect model would score well below 100% against the state's records. With that in mind, the map model finds 1.6 times as many recorded wells as a classic circle-finding method called the Hough transform (18.5% versus 11.9% within 50 meters). On land it never saw during training, the LiDAR model flags 43% of known modern wells within 30 meters, up from 33% with our first version. LiDAR is weaker on wells drilled before 1980, finding about 11% of them, and that is exactly the gap the old maps fill. We also checked whether the model's top "misses", sites with no state record, might be real wells: in a blind review of aerial photos, 12 of 22 showed a drill pad, while none of 36 random spots did.
+
+## What's next
+We see the road ahead in three steps after the prototype, which already proves the full loop on Warren County. First, the MVP will score and test most of Pennsylvania's oil counties, and we will put the app in front of state planners and a company that seals wells so we can learn what they actually need. Second, we want every county in Pennsylvania ranked, with accuracy reported for each one. Third, we plan a field pilot with a state district office before bringing the same approach to other states that have historic maps. Funding is already within reach, because federal law (42 U.S.C. 15907) lets state plugging grants pay to find undocumented wells and rank them by public health and safety, so the state could adopt OrphanWell with money it already receives.

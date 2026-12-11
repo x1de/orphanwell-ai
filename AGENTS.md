@@ -6,18 +6,18 @@ working in this repo. `CLAUDE.md` imports this file, so there is one source of t
 ## What this is
 OrphanWell AI finds and ranks likely undocumented orphan oil and gas wells in
 Pennsylvania (pilot: Warren County) from historic topo maps and 1 m LiDAR, and lets
-field users send feedback that refits the model. Build plan: see `docs/` and the
-decisions in `docs/decisions/`.
+field users send feedback that refits the model. Overview: `README.md`. Decisions:
+`docs/decisions/`.
 
 ## Layout
 | Folder | What | Owner |
 |---|---|---|
-| `pipeline/` | Data downloads, ML, scoring. `maps/` map reader + registry match, `lidar/` LiDAR U-Net, `rank/` stacker + ranker, `split.py` train/val/test blocks | Rishi (`maps/`: Soham) |
+| `pipeline/` | Data downloads, ML, scoring. `maps/` map reader + registry match, `lidar/` LiDAR U-Net, `rank/` stacker + ranker, `triage/` triage agent, `eval/` held-out scores, `split.py` train/val/test blocks. Run order: `pipeline/README.md` | Rishi (`maps/`: Soham) |
 | `api/` | FastAPI + SQLAlchemy 2 + GeoAlchemy2 + Alembic over PostGIS | Rishi |
 | `web/` | React + TypeScript (Vite), MapLibre, TanStack Query | Soham |
 | `infra/` | Deployment beyond the laptop | Rishi |
 | `tests/fixtures/` | Tiny made-up GeoJSON used by CI | both |
-| `docs/decisions/` | ADRs | both |
+| `docs/` | ADRs (`decisions/`), submission text and fact sheet (`submission/`), logo (`assets/`) | both |
 
 ## How to run
 - Everything: `docker compose up --build` (web :5173, API :8000/docs, PostGIS :5432).

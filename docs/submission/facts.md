@@ -1,7 +1,7 @@
 # Fact sheet for the prototype submission
 
-Every number in `devpost-fields.md` and `video-script.md` comes from this page. Change a
-number here first, then in the texts. Checked on Dec 10, 2026.
+Every number in the README, `portal-fields.md`, the one-page summary and the video comes
+from this page. Change a number here first, then in the texts. Checked on Dec 10, 2026.
 
 ## The problem
 
@@ -35,22 +35,20 @@ number here first, then in the texts. Checked on Dec 10, 2026.
 
 | Result | Value | Where it comes from |
 |---|---|---|
-| LiDAR two-stage detector, whole-tile validation, 30 m | finds **43%** of modern DEP-listed wells with 1 guess per well, **54%** with 2 guesses (first model 33% / 38%); pre-1980 wells **11%** (first model 8%) | Rishi's whole-tile scorecard, Dec 9 (PR #69 comment). Do **not** use "54% precision@100": that came from the chip test, which inflates scores; on whole tiles the verifier scored about 30%. |
+| LiDAR U-Net heatmap (`unet_e30`), whole-tile validation, 30 m | finds **43%** of modern DEP-listed wells with 1 guess per well, **54%** with 2 guesses (first model, pad filter + verifiers: 33% / 38%); pre-1980 wells **11%** (first model 8%) | Rishi's whole-tile scorecard, Dec 9 (PR #69 comment). Do **not** use "54% precision@100": that came from the chip test, which inflates scores; on whole tiles the verifier scored about 30%. |
 | Blind aerial check (AI-judged, small sample) | 12 of 22 top unmatched sites show a well pad; 0 of 36 random spots | Rishi, PR #69 comment |
 | Hough map baseline, test block, 50 m cutoff | 845 symbols, map recall 0.119, matched share 0.263, median location error 37.8 m | PR #41 |
 | LBNL U-Net map reader, test block, 50 m cutoff | 1,336 symbols, map recall **0.185**, matched share 0.297, median location error **27.5 m** (Hough on the same run: 0.119, 0.263, 37.8 m) | `eval.maps`, county run of Dec 10 (PR #70) |
 | County-wide map run, all of Warren | U-Net 8,540 symbols on 21 sheets (26 min on a laptop-class CPU); Hough 2,297 on 22 sheets | PR #70 |
 | One real oil field near Youngsville (video shot 04) | 51 U-Net symbols on the 1969 sheet in a 2.4 × 1.35 km frame; **29 of 51 have no DEP well on record within 50 m**; 7 of the other 22 are on DEP's Abandoned List | DEP well layer of Dec 10, nearest well to each symbol; frame centred at UTM 17N 640692 E, 4633829 N |
 
-## Open numbers (#11, Rishi)
+## Not yet measured
 
-The texts mark each of these as `[...]`. Fill them here first.
+These need the full Warren County run. Until then, no text quotes them.
 
-- [x] U-Net map reader on the test block (done Dec 10, table above)
-- [ ] Claude vision baseline on the same test block (`eval.maps` with the vision run)
-- [ ] Hand-check precision of map detections (#17, 200 crops)
-- [x] LiDAR numbers: whole-tile validation, approved by Rishi (table above)
-- [ ] Stacker reliability: Brier score (`rank.stack`)
-- [ ] Triage agent on the validation block: precision before and after, real wells wrongly demoted (`eval.triage_val`)
-- [ ] Warren County totals from the real run: candidates, known orphans, "plug now" sites
-- [ ] Budget plan at $1M on the real run: sites, expected wells plugged, share of county risk, and the straight-down-the-list baseline
+- Claude vision baseline on the map test block (`eval.maps` with the vision run)
+- Hand-check precision of map detections (200 crops, `maps.handcheck`)
+- Stacker reliability: Brier score (`rank.stack`)
+- Triage agent on the validation block: precision before and after, real wells wrongly demoted (`eval.triage_val`)
+- Warren County totals: candidates, known orphans, "plug now" sites
+- Budget plan at $1M: sites, expected wells plugged, share of county risk, and the straight-down-the-list baseline
