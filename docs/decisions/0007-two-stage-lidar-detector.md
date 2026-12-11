@@ -1,6 +1,6 @@
 # 0007. Two-stage LiDAR detector: flat-pad candidates plus a verifier
 
-- Status: proposed
+- Status: accepted; the Dec 9 update below makes the trained U-Net heatmap the detector, and the two-stage verifiers stay as a baseline
 - Date: 2026-12-08 (updated 2026-12-09)
 - Deciders: Rishi
 
