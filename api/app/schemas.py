@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from app.actions import Action
 
 CandidateKind = Literal["map", "lidar", "known_orphan"]
-Outcome = Literal["confirmed", "no_well", "inaccessible"]
+Outcome = Literal["confirmed", "leaking", "no_well", "inaccessible"]
 
 
 class Point(BaseModel):
@@ -76,3 +76,20 @@ class Plan(BaseModel):
     )
     risk_total: float = Field(description="Sum of risk scores of every site that needs action")
     sites: list[CandidateFeature] = Field(description="Chosen sites, in funding order")
+
+
+class RankMove(BaseModel):
+    cand_id: str
+    old_rank: int
+    new_rank: int
+    old_probability: float
+    new_probability: float
+    why: str
+
+
+class RunSummary(BaseModel):
+    run_id: uuid.UUID
+    kind: str
+    started_at: datetime
+    summary: str | None = Field(description="Plain-English account of what changed")
+    moves: list[RankMove] = Field(description="Sites that moved most in rank")

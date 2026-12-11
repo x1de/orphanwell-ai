@@ -16,3 +16,10 @@ fine-tune is a separate cron job.
 
 ## Consequences
 Moving to Celery or another queue later changes only `refit.py`.
+
+## Update 2026-12-08
+Field results are Found (`confirmed`), Leaking, No well and Inaccessible. Leaking counts
+as a found well for the refit and sets the action to "plug now". Inaccessible is not a
+label: it only sets the action to "ask the landowner". Each refit stores a plain-English
+summary (`model_runs.notes`) and the biggest rank moves with a one-line reason
+(`model_runs.metrics.changes`), served at `GET /runs/latest`.

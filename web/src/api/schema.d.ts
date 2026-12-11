@@ -106,6 +106,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Run
+         * @description The run the app is showing, with what changed if it was a refit.
+         */
+        get: operations["latest_run_runs_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -210,7 +230,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "confirmed" | "no_well" | "inaccessible";
+            outcome: "confirmed" | "leaking" | "no_well" | "inaccessible";
         };
         /** FeedbackOut */
         FeedbackOut: {
@@ -281,11 +301,51 @@ export interface components {
              */
             type: "Point";
         };
+        /** RankMove */
+        RankMove: {
+            /** Cand Id */
+            cand_id: string;
+            /** New Probability */
+            new_probability: number;
+            /** New Rank */
+            new_rank: number;
+            /** Old Probability */
+            old_probability: number;
+            /** Old Rank */
+            old_rank: number;
+            /** Why */
+            why: string;
+        };
         /**
          * Role
          * @enum {string}
          */
         Role: "reviewer" | "contractor";
+        /** RunSummary */
+        RunSummary: {
+            /** Kind */
+            kind: string;
+            /**
+             * Moves
+             * @description Sites that moved most in rank
+             */
+            moves: components["schemas"]["RankMove"][];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Summary
+             * @description Plain-English account of what changed
+             */
+            summary: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -494,6 +554,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_run_runs_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"];
                 };
             };
         };
