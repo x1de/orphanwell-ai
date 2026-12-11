@@ -18,7 +18,12 @@ const features = tableFeatures({
 })
 
 const columns: ColumnDef<typeof features, Candidate>[] = [
-  { id: 'rank', header: '#', accessorFn: (c) => c.properties.rank },
+  {
+    id: 'rank',
+    header: '#',
+    accessorFn: (c) => c.properties.rank,
+    cell: ({ getValue }) => <span className="rank-num">{getValue() as number}</span>,
+  },
   {
     id: 'kind',
     header: 'Kind',
