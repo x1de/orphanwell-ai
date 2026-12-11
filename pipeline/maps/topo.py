@@ -16,6 +16,7 @@ county adds its rows and keeps the rest.
 """
 
 import argparse
+import time
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -63,6 +64,9 @@ def list_sheets(county: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         )  # fmt: skip
         r.raise_for_status()
         body = r.json()
+        if "items" not in body:  # TNM sometimes answers 200 with an error body; ask again
+            time.sleep(5)
+            continue
         items += body["items"]
         if not body["items"] or len(items) >= body["total"]:
             break
