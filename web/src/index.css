@@ -618,3 +618,165 @@ tr:nth-child(-n + 3) .rank-num {
     border: none;
   }
 }
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 0.75rem;
+  border-bottom: 1px solid #ddd;
+}
+.tabs button {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.tabs button[aria-selected='true'] {
+  border-color: #ddd;
+  background: #fff;
+  font-weight: 600;
+  margin-bottom: -1px;
+}
+.panel {
+  font-size: 0.875rem;
+}
+.panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.explain {
+  color: #555;
+  font-size: 0.8125rem;
+  margin: 0.25rem 0;
+}
+.budget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0.5rem 0;
+}
+.budget input {
+  width: 9em;
+}
+.budget button,
+.route > button {
+  padding: 4px 8px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.budget button[aria-pressed='true'] {
+  background: #1f2937;
+  color: #fff;
+}
+.link {
+  all: unset;
+  color: #0072b2;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.plan-list,
+.stops {
+  padding-left: 1.2rem;
+}
+.stops > li {
+  margin-bottom: 0.75rem;
+}
+.coords {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: #555;
+}
+.work-order {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0.25rem 0;
+}
+.work-order dt {
+  font-weight: 600;
+}
+.work-order dd {
+  margin: 0;
+}
+.work-order ul {
+  margin: 0;
+  padding-left: 1rem;
+}
+.next-step {
+  margin: 0.5rem 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #eef2f7;
+}
+.next-step.plug_urgent,
+.action.plug_urgent {
+  background: #fde2e2;
+  color: #8a1c1c;
+}
+.action {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #eef2f7;
+  white-space: nowrap;
+}
+.agent {
+  margin: 0;
+}
+.agent.doubt {
+  padding: 6px 8px;
+  border-left: 3px solid #e69f00;
+  background: #fff7e6;
+}
+.changed {
+  border: 1px solid #0072b2;
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  background: #f0f7fc;
+}
+.changed header {
+  display: flex;
+  justify-content: space-between;
+}
+.changed .close {
+  border: none;
+  background: none;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.changed p {
+  margin: 0.25rem 0;
+}
+.changed ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+@media print {
+  .map-wrap,
+  .top,
+  .tabs,
+  .why,
+  .changed,
+  .route > label,
+  .route > button {
+    display: none;
+  }
+  .layout {
+    display: block;
+  }
+  .list {
+    overflow: visible;
+    border: none;
+  }
+}
+.list li li,
+.changed li {
+  margin-bottom: 0.15rem;
+}
