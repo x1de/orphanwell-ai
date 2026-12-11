@@ -1,6 +1,9 @@
 """Cut LiDAR training chips from the terrain channels (local, CPU, after dem + blocks).
 
     uv run python -m lidar.chips        # writes data/chips/{train,val}.npz
+    uv run python -m lidar.chips --county-data ../../orphanwell-venango/data --scale 0.5
+        # another county's download: train chips only, into <that data>/chips/train.npz,
+        # still clear of Warren's test and validation blocks and their buffer
 
 Three kinds of 256 m chips:
   well    a DEP well at a random offset from the centre (so position isn't a cue)
@@ -14,6 +17,7 @@ lie inside the validation block. Test-block terrain is never cut here (pipeline/
 owns it), and assert_no_leakage runs on the train chip footprints before saving.
 """
 
+import argparse
 from pathlib import Path
 
 import geopandas as gpd
@@ -26,7 +30,6 @@ from shapely.geometry import box
 from split import assert_no_leakage, assign_split
 
 DATA = Path(__file__).resolve().parents[2] / "data"
-CHIPS = DATA / "chips"
 SIZE = 256  # px = m
 MAX_OFFSET = SIZE // 2 - 32
 HARD_MIN_DIST_M = 50
@@ -36,9 +39,9 @@ NOT_DRILLED = {"Operator Reported Not Drilled", "Proposed But Never Materialized
 SEED = 0
 
 
-def tile_index() -> gpd.GeoDataFrame:
+def tile_index(root: Path = DATA) -> gpd.GeoDataFrame:
     rows = []
-    for path in sorted((DATA / "dem" / "channels").glob("*.tif")):
+    for path in sorted((root / "dem" / "channels").glob("*.tif")):
         with rasterio.open(path) as ds:
             rows.append({"path": str(path), "geometry": box(*ds.bounds), "crs": ds.crs.to_wkt()})
     if len({r["crs"] for r in rows}) != 1:
@@ -46,13 +49,15 @@ def tile_index() -> gpd.GeoDataFrame:
     return gpd.GeoDataFrame(rows, crs=rows[0]["crs"]).drop(columns="crs")
 
 
-def load_wells(crs) -> gpd.GeoDataFrame:
-    wells = gpd.read_parquet(DATA / "raw" / "dep_wells.parquet")
+def load_wells(crs, root: Path = DATA) -> gpd.GeoDataFrame:
+    wells = gpd.read_parquet(root / "raw" / "dep_wells.parquet")
     return wells[~wells["well_status"].isin(NOT_DRILLED)].to_crs(crs)
 
 
-def hard_negative_points(crs, wells: gpd.GeoDataFrame, n: int, rng) -> gpd.GeoSeries:
-    raw = DATA / "raw"
+def hard_negative_points(
+    crs, wells: gpd.GeoDataFrame, n: int, rng, root: Path = DATA
+) -> gpd.GeoSeries:
+    raw = root / "raw"
     geoms = []
     for name in ("buildings", "roads", "streams"):
         layer = gpd.read_parquet(raw / f"{name}.parquet").to_crs(crs)
@@ -72,7 +77,8 @@ def random_points(tiles: gpd.GeoDataFrame, n: int, rng) -> gpd.GeoSeries:
 
 def chip_boxes(centres: gpd.GeoSeries, kind: str, rng) -> gpd.GeoDataFrame:
     shift = rng.integers(-MAX_OFFSET, MAX_OFFSET + 1, (len(centres), 2)) if kind == "well" else 0
-    xy = np.column_stack([centres.x, centres.y]) + shift
+    # whole metres = the 1 m pixel grid, so cut() doesn't shift a chip after the split check
+    xy = np.floor(np.column_stack([centres.x, centres.y])) + shift
     half = SIZE / 2
     geoms = [box(x - half, y - half, x + half, y + half) for x, y in xy]
     return gpd.GeoDataFrame({"kind": [kind] * len(geoms)}, geometry=geoms, crs=centres.crs)
@@ -106,27 +112,35 @@ def cut(chips: gpd.GeoDataFrame, tiles: gpd.GeoDataFrame, wells: gpd.GeoDataFram
     }
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--county-data", type=Path, help="another county's data/ folder")
+    ap.add_argument("--scale", type=float, default=1.0, help="x chip counts (RAM in training)")
+    args = ap.parse_args(argv)
+    root = args.county_data or DATA
+    out_dir = root / "chips"
     rng = np.random.default_rng(SEED)
-    CHIPS.mkdir(parents=True, exist_ok=True)
-    tiles = tile_index()
-    wells = load_wells(tiles.crs)
-    hucs = gpd.read_parquet(DATA / "raw" / "huc12.parquet")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tiles = tile_index(root)
+    wells = load_wells(tiles.crs, root)
+    hucs = gpd.read_parquet(DATA / "raw" / "huc12.parquet")  # Warren's: blocks live there
     lock = load_blocks()
     test, val = set(lock["test_huc12"]), set(lock["val_huc12"])
+    n_chips = {k: int(v * args.scale) for k, v in N_CHIPS.items()}
+    splits = (("train", 1),) if args.county_data else (("train", 1), ("val", 0.2))
 
     centres = {
         "well": wells.geometry,
-        "hard": hard_negative_points(tiles.crs, wells, 2 * N_CHIPS["hard"], rng),
-        "random": random_points(tiles, 2 * N_CHIPS["random"], rng),
+        "hard": hard_negative_points(tiles.crs, wells, 2 * n_chips["hard"], rng, root),
+        "random": random_points(tiles, 2 * n_chips["random"], rng),
     }
     chips = []
     for kind, pts in centres.items():
         boxes = chip_boxes(pts.reset_index(drop=True), kind, rng)
         boxes["split"] = assign_split(boxes, hucs, test, val, lock["buffer_m"])["split"].values
-        for split, frac in (("train", 1), ("val", 0.2)):
+        for split, frac in splits:
             pool = boxes[boxes["split"] == split]
-            n = min(len(pool), int(N_CHIPS[kind] * frac))
+            n = min(len(pool), int(n_chips[kind] * frac))
             chips.append(pool.sample(n, random_state=SEED))
     chips = pd.concat(chips, ignore_index=True)
 
@@ -134,10 +148,10 @@ def main() -> None:
     assert_no_leakage(train, hucs, test, lock["buffer_m"])
     assert_no_leakage(train, hucs, val, lock["buffer_m"])
     assert_no_leakage(chips[chips["split"] == "val"], hucs, test, buffer_m=0)
-    for split in ("train", "val"):
+    for split, _ in splits:
         part = chips[chips["split"] == split].reset_index(drop=True)
         arrays = cut(part, tiles, wells)
-        np.savez_compressed(CHIPS / f"{split}.npz", crs=tiles.crs.to_wkt(), **arrays)
+        np.savez_compressed(out_dir / f"{split}.npz", crs=tiles.crs.to_wkt(), **arrays)
         kinds = dict(zip(*np.unique(arrays["kind"], return_counts=True), strict=True))
         print(f"{split}: {len(arrays['x'])} chips {kinds}, {len(arrays['points'])} well points")
 

@@ -1,10 +1,12 @@
-"""Scan every terrain tile with the trained U-Net (Colab GPU).
+"""Scan every terrain tile with the U-Net heatmap detector (GPU).
 
     python -m lidar.scan [--model data/lidar/unet.pt]
 
 Writes, under data/lidar/:
-  heat/<tile>.tif     uint8 heatmap COG (probability x 255), native UTM
-  peaks.parquet       LiDAR peaks >= MIN_PEAK: prob + 512-d encoder vector
+  heat/<tile>.tif     uint8 U-Net heatmap COG (probability x 255), native UTM
+  peaks.parquet       detections (ADR 0007, Dec 9 update): heatmap peaks, building
+                      down-weight applied, the strongest PEAKS_PER_KM2 per tile, with
+                      `prob` (U-Net) and the 512-d U-Net encoder vector
   known_orphans.parquet  for each DEP Orphan/Abandoned List well, the strongest
                          heatmap point within 30 m, its prob and encoder vector
 The vectors feed the instant refit (logistic head on encoder features).
@@ -23,13 +25,14 @@ from rasterio.windows import Window
 
 from lidar.metrics import find_peaks
 from lidar.train import build_model, normalise
+from lidar.verify import BUILDING_FACTOR, near_buildings
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = DATA / "lidar"
 WIN, MARGIN = 1024, 64  # window and discarded border; both multiples of the stride
 STRIDE = 32  # deepest encoder stage
 STEP = WIN - 2 * MARGIN
-MIN_PEAK = 0.1
+PEAKS_PER_KM2 = 20  # ~2x Warren's listed-well density (val "long list"); bounds file size
 ORPHAN_RADIUS_PX = 30
 
 
@@ -91,9 +94,14 @@ def main(argv: list[str] | None = None) -> None:
     tiles = sorted((DATA / "dem" / "channels").glob("*.tif"))
     for i, path in enumerate(tiles, 1):
         heat, feats, transform = scan_tile(model, path, device)
-        peaks.append(
-            records(find_peaks(heat, MIN_PEAK), heat, feats, transform).assign(tile=path.stem)
+        with rasterio.open(path) as ds:
+            tile_crs, valid_km2 = ds.crs, (ds.read(1) > 0).sum() * abs(ds.res[0] * ds.res[1]) / 1e6
+        rec = records(find_peaks(heat)[:, :2], heat, feats, transform)
+        rec.loc[near_buildings(rec["x"].to_numpy(), rec["y"].to_numpy(), tile_crs), "prob"] *= (
+            BUILDING_FACTOR
         )
+        rec = rec.nlargest(int(PEAKS_PER_KM2 * valid_km2), "prob")
+        peaks.append(rec.assign(tile=path.stem))
 
         with rasterio.open(path) as ds:
             crs, (h, w) = ds.crs, (ds.height, ds.width)

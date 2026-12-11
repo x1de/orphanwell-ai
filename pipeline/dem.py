@@ -163,7 +163,7 @@ def main() -> None:
     CHANNELS.mkdir(parents=True, exist_ok=True)
     county = gpd.read_parquet(DATA / "raw" / "county.parquet")
     tiles = list_tiles(county)
-    total_gb = sum(it["sizeInBytes"] for it in tiles) / 1e9  # TNM estimate, may be stale
+    total_gb = sum(it.get("sizeInBytes") or 0 for it in tiles) / 1e9  # TNM estimate, may be stale
     print(f"{len(tiles)} tiles, {total_gb:.1f} GB")
     for i, item in enumerate(tiles, 1):
         src = download(item)

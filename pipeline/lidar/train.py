@@ -12,6 +12,7 @@ the same chips so the two numbers compare directly.
 
 import argparse
 import json
+import os
 import pickle
 from pathlib import Path
 
@@ -34,7 +35,11 @@ BASELINE_CHIPS = 3_000  # pixels from this many chips are plenty for a 6-feature
 
 
 def build_model(weights: str | None = "imagenet") -> torch.nn.Module:
-    return smp.Unet("resnet34", encoder_weights=weights, in_channels=3, classes=1)
+    model = smp.Unet("resnet34", encoder_weights=weights, in_channels=3, classes=1)
+    # CenterNet prior: start every pixel at p=0.1, not 0.5, so the huge easy background
+    # doesn't swamp the first epochs (Zhou et al. 2019); a loaded checkpoint overrides it
+    torch.nn.init.constant_(model.segmentation_head[0].bias, -2.19)
+    return model
 
 
 def normalise(x: torch.Tensor) -> torch.Tensor:
@@ -97,6 +102,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--init", type=Path, help="start from this checkpoint (fine-tune)")
     ap.add_argument("--feedback", type=Path, help="extra chips from field feedback")
+    ap.add_argument("--extra", type=Path, nargs="*", default=[], help="other counties' train.npz")
     ap.add_argument("--out", type=Path, default=OUT / "unet.pt")
     ap.add_argument("--skip-baseline", action="store_true")
     ap.add_argument("--max-train", type=int, help="random subset of train chips (CPU runs)")
@@ -111,10 +117,16 @@ def main(argv: list[str] | None = None) -> None:
     if args.max_train and args.max_train < len(train):
         pick = np.random.default_rng(0).permutation(len(train))[: args.max_train]
         sets = [torch.utils.data.Subset(train, pick.tolist())]
+    for path in args.extra:
+        extra = Chips(path, augment=True)
+        check_no_leakage(extra)  # neighbouring counties border Warren's held-out blocks
+        sets.append(extra)
+        print(f"+ {len(extra)} chips from {path}")
     if args.feedback:
         sets.append(Chips(args.feedback, augment=True, weight=FEEDBACK_WEIGHT))
     loader = DataLoader(
-        torch.utils.data.ConcatDataset(sets), args.batch, shuffle=True, num_workers=2,
+        torch.utils.data.ConcatDataset(sets), args.batch, shuffle=True,
+        num_workers=0 if os.name == "nt" else 2,  # Windows spawn can't pickle GBs of chips
         drop_last=True,
     )  # fmt: skip
 
