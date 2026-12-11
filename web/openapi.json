@@ -56,6 +56,16 @@
           "properties": {
             "$ref": "#/components/schemas/CandidateProperties"
           },
+          "triage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "const": "Feature",
             "default": "Feature",
@@ -102,9 +112,52 @@
       },
       "CandidateProperties": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plug_urgent",
+                  "methane_test",
+                  "plug",
+                  "ground_visit",
+                  "drone_check",
+                  "landowner",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "action_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Label"
+          },
           "cand_id": {
             "title": "Cand Id",
             "type": "string"
+          },
+          "danger": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-1: what a leak here would reach (ADR 0008)",
+            "title": "Danger"
           },
           "dist_building_m": {
             "anyOf": [
@@ -138,6 +191,18 @@
               }
             ],
             "title": "Dist Water Well M"
+          },
+          "expected_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Check cost plus P(well) x plugging cost (ADR 0009)",
+            "title": "Expected Cost Usd"
           },
           "in_mined_area": {
             "title": "In Mined Area",
@@ -182,7 +247,11 @@
           "dist_water_well_m",
           "dist_building_m",
           "dist_stream_m",
-          "in_mined_area"
+          "danger",
+          "in_mined_area",
+          "action",
+          "action_label",
+          "expected_cost_usd"
         ],
         "title": "CandidateProperties",
         "type": "object"
@@ -234,6 +303,7 @@
           "outcome": {
             "enum": [
               "confirmed",
+              "leaking",
               "no_well",
               "inaccessible"
             ],
@@ -286,6 +356,58 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Plan": {
+        "properties": {
+          "budget_usd": {
+            "title": "Budget Usd",
+            "type": "number"
+          },
+          "expected_wells": {
+            "description": "Expected number of real wells among the sites",
+            "title": "Expected Wells",
+            "type": "number"
+          },
+          "risk_covered": {
+            "description": "Sum of risk scores of the chosen sites",
+            "title": "Risk Covered",
+            "type": "number"
+          },
+          "risk_covered_by_rank": {
+            "description": "Risk covered by the same budget spent straight down the risk ranking",
+            "title": "Risk Covered By Rank",
+            "type": "number"
+          },
+          "risk_total": {
+            "description": "Sum of risk scores of every site that needs action",
+            "title": "Risk Total",
+            "type": "number"
+          },
+          "sites": {
+            "description": "Chosen sites, in funding order",
+            "items": {
+              "$ref": "#/components/schemas/CandidateFeature"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "spent_usd": {
+            "description": "Expected spend: checks plus P(well) x plugging",
+            "title": "Spent Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "budget_usd",
+          "spent_usd",
+          "expected_wells",
+          "risk_covered",
+          "risk_covered_by_rank",
+          "risk_total",
+          "sites"
+        ],
+        "title": "Plan",
+        "type": "object"
+      },
       "Point": {
         "properties": {
           "coordinates": {
@@ -315,6 +437,44 @@
         "title": "Point",
         "type": "object"
       },
+      "RankMove": {
+        "properties": {
+          "cand_id": {
+            "title": "Cand Id",
+            "type": "string"
+          },
+          "new_probability": {
+            "title": "New Probability",
+            "type": "number"
+          },
+          "new_rank": {
+            "title": "New Rank",
+            "type": "integer"
+          },
+          "old_probability": {
+            "title": "Old Probability",
+            "type": "number"
+          },
+          "old_rank": {
+            "title": "Old Rank",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cand_id",
+          "old_rank",
+          "new_rank",
+          "old_probability",
+          "new_probability",
+          "why"
+        ],
+        "title": "RankMove",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "reviewer",
@@ -322,6 +482,217 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "Route": {
+        "properties": {
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RouteStop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "total_km": {
+            "description": "Straight-line km; roads add roughly a third",
+            "title": "Total Km",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_km",
+          "stops"
+        ],
+        "title": "Route",
+        "type": "object"
+      },
+      "RouteStop": {
+        "properties": {
+          "leg_km": {
+            "description": "Straight-line km from the previous stop",
+            "title": "Leg Km",
+            "type": "number"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "site": {
+            "$ref": "#/components/schemas/CandidateFeature"
+          },
+          "work_order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "leg_km",
+          "site",
+          "work_order"
+        ],
+        "title": "RouteStop",
+        "type": "object"
+      },
+      "RunSummary": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "moves": {
+            "description": "Sites that moved most in rank",
+            "items": {
+              "$ref": "#/components/schemas/RankMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain-English account of what changed",
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "run_id",
+          "kind",
+          "started_at",
+          "summary",
+          "moves"
+        ],
+        "title": "RunSummary",
+        "type": "object"
+      },
+      "TriageIn": {
+        "properties": {
+          "cand_id": {
+            "title": "Cand Id",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "lookalike": {
+            "title": "Lookalike",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "keep",
+              "demote"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "work_order": {
+            "$ref": "#/components/schemas/WorkOrder"
+          }
+        },
+        "required": [
+          "cand_id",
+          "verdict",
+          "lookalike",
+          "confidence",
+          "reason",
+          "work_order",
+          "model"
+        ],
+        "title": "TriageIn",
+        "type": "object"
+      },
+      "TriageOut": {
+        "properties": {
+          "cand_id": {
+            "title": "Cand Id",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "lookalike": {
+            "title": "Lookalike",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "keep",
+              "demote"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "work_order": {
+            "$ref": "#/components/schemas/WorkOrder"
+          }
+        },
+        "required": [
+          "cand_id",
+          "verdict",
+          "lookalike",
+          "confidence",
+          "reason",
+          "work_order",
+          "model",
+          "created_at"
+        ],
+        "title": "TriageOut",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {
@@ -361,6 +732,40 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkOrder": {
+        "properties": {
+          "access": {
+            "title": "Access",
+            "type": "string"
+          },
+          "bring": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Bring",
+            "type": "array"
+          },
+          "check": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Check",
+            "type": "array"
+          },
+          "safety": {
+            "title": "Safety",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "bring",
+          "check",
+          "safety"
+        ],
+        "title": "WorkOrder",
         "type": "object"
       }
     }
@@ -646,6 +1051,169 @@
         "summary": "Health",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/plan": {
+      "get": {
+        "operationId": "plan_plan_get",
+        "parameters": [
+          {
+            "description": "Dollars to spend",
+            "in": "query",
+            "name": "budget_usd",
+            "required": false,
+            "schema": {
+              "default": 1000000,
+              "description": "Dollars to spend",
+              "exclusiveMinimum": 0,
+              "title": "Budget Usd",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/route": {
+      "get": {
+        "description": "A crew day: the n highest-risk sites that need someone on site, in nearest-next\norder from the top one. Straight-line legs; good enough to group a day's visits.",
+        "operationId": "route_route_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Route"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Route",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/runs/latest": {
+      "get": {
+        "description": "The run the app is showing, with what changed if it was a refit.",
+        "operationId": "latest_run_runs_latest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Latest Run",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/triage": {
+      "post": {
+        "operationId": "post_triage_triage_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-role",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Role",
+              "default": "reviewer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/TriageIn"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Triage",
+        "tags": [
+          "triage"
         ]
       }
     }

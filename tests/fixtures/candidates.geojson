@@ -6,6 +6,31 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
+     -79.248035,
+     41.8504747
+    ]
+   },
+   "properties": {
+    "cand_id": "37-123-40002",
+    "kind": "known_orphan",
+    "rank": 1,
+    "probability": 1.0,
+    "risk_score": 0.8527,
+    "reasons": [
+     "45 m from a water well"
+    ],
+    "dist_water_well_m": 105.0,
+    "dist_building_m": 120.0,
+    "dist_stream_m": 50.0,
+    "in_mined_area": false,
+    "danger": 0.8363
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
      -79.27,
      41.84
     ]
@@ -13,16 +38,17 @@
    "properties": {
     "cand_id": "00000000-0000-4000-8000-000000000000",
     "kind": "map",
-    "rank": 1,
+    "rank": 2,
     "probability": 0.9,
-    "risk_score": 0.95,
+    "risk_score": 0.8286,
     "reasons": [
      "45 m from a water well"
     ],
     "dist_water_well_m": 45.0,
     "dist_building_m": 80.0,
     "dist_stream_m": 20.0,
-    "in_mined_area": false
+    "in_mined_area": false,
+    "danger": 0.9119
    }
   },
   {
@@ -37,112 +63,17 @@
    "properties": {
     "cand_id": "00000000-0000-4000-8000-000000000001",
     "kind": "lidar",
-    "rank": 2,
+    "rank": 3,
     "probability": 0.82,
-    "risk_score": 0.88,
+    "risk_score": 0.7271,
     "reasons": [
      "20 m from a stream"
     ],
     "dist_water_well_m": 75.0,
     "dist_building_m": 100.0,
     "dist_stream_m": 35.0,
-    "in_mined_area": false
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     -79.248035,
-     41.8504747
-    ]
-   },
-   "properties": {
-    "cand_id": "37-123-40002",
-    "kind": "known_orphan",
-    "rank": 3,
-    "probability": 1.0,
-    "risk_score": 0.81,
-    "reasons": [
-     "45 m from a water well"
-    ],
-    "dist_water_well_m": 105.0,
-    "dist_building_m": 120.0,
-    "dist_stream_m": 50.0,
-    "in_mined_area": false
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     -79.2374948,
-     41.8395057
-    ]
-   },
-   "properties": {
-    "cand_id": "00000000-0000-4000-8000-000000000003",
-    "kind": "map",
-    "rank": 4,
-    "probability": 0.66,
-    "risk_score": 0.74,
-    "reasons": [
-     "20 m from a stream"
-    ],
-    "dist_water_well_m": 135.0,
-    "dist_building_m": 140.0,
-    "dist_stream_m": 65.0,
-    "in_mined_area": false
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     -79.2265108,
-     41.8447404
-    ]
-   },
-   "properties": {
-    "cand_id": "00000000-0000-4000-8000-000000000004",
-    "kind": "lidar",
-    "rank": 5,
-    "probability": 0.58,
-    "risk_score": 0.67,
-    "reasons": [
-     "45 m from a water well"
-    ],
-    "dist_water_well_m": 165.0,
-    "dist_building_m": 160.0,
-    "dist_stream_m": 80.0,
-    "in_mined_area": false
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     -79.2155249,
-     41.8499741
-    ]
-   },
-   "properties": {
-    "cand_id": "00000000-0000-4000-8000-000000000005",
-    "kind": "map",
-    "rank": 6,
-    "probability": 0.5,
-    "risk_score": 0.6,
-    "reasons": [
-     "20 m from a stream"
-    ],
-    "dist_water_well_m": 195.0,
-    "dist_building_m": 180.0,
-    "dist_stream_m": 95.0,
-    "in_mined_area": false
+    "in_mined_area": false,
+    "danger": 0.8741
    }
   },
   {
@@ -157,16 +88,92 @@
    "properties": {
     "cand_id": "37-123-40006",
     "kind": "known_orphan",
-    "rank": 7,
+    "rank": 4,
     "probability": 1.0,
-    "risk_score": 0.53,
+    "risk_score": 0.7167,
     "reasons": [
      "45 m from a water well"
     ],
     "dist_water_well_m": 225.0,
     "dist_building_m": 200.0,
     "dist_stream_m": 110.0,
-    "in_mined_area": false
+    "in_mined_area": false,
+    "danger": 0.6852
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2374948,
+     41.8395057
+    ]
+   },
+   "properties": {
+    "cand_id": "00000000-0000-4000-8000-000000000003",
+    "kind": "map",
+    "rank": 5,
+    "probability": 0.66,
+    "risk_score": 0.5403,
+    "reasons": [
+     "20 m from a stream"
+    ],
+    "dist_water_well_m": 135.0,
+    "dist_building_m": 140.0,
+    "dist_stream_m": 65.0,
+    "in_mined_area": false,
+    "danger": 0.7985
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2265108,
+     41.8447404
+    ]
+   },
+   "properties": {
+    "cand_id": "00000000-0000-4000-8000-000000000004",
+    "kind": "lidar",
+    "rank": 6,
+    "probability": 0.58,
+    "risk_score": 0.4551,
+    "reasons": [
+     "45 m from a water well"
+    ],
+    "dist_water_well_m": 165.0,
+    "dist_building_m": 160.0,
+    "dist_stream_m": 80.0,
+    "in_mined_area": false,
+    "danger": 0.7607
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.2155249,
+     41.8499741
+    ]
+   },
+   "properties": {
+    "cand_id": "00000000-0000-4000-8000-000000000005",
+    "kind": "map",
+    "rank": 7,
+    "probability": 0.5,
+    "risk_score": 0.3753,
+    "reasons": [
+     "20 m from a stream"
+    ],
+    "dist_water_well_m": 195.0,
+    "dist_building_m": 180.0,
+    "dist_stream_m": 95.0,
+    "in_mined_area": false,
+    "danger": 0.723
    }
   },
   {
@@ -183,14 +190,15 @@
     "kind": "lidar",
     "rank": 8,
     "probability": 0.34,
-    "risk_score": 0.46,
+    "risk_score": 0.2321,
     "reasons": [
      "20 m from a stream"
     ],
     "dist_water_well_m": 255.0,
     "dist_building_m": 220.0,
     "dist_stream_m": 125.0,
-    "in_mined_area": false
+    "in_mined_area": false,
+    "danger": 0.6474
    }
   }
  ]

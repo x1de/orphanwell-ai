@@ -45,6 +45,8 @@ class Candidate(Base):
     dist_water_well_m: Mapped[float | None] = mapped_column(Float)
     dist_building_m: Mapped[float | None] = mapped_column(Float)
     dist_stream_m: Mapped[float | None] = mapped_column(Float)
+    # 0-1: how much a leak here would reach (water wells, buildings, streams); ADR 0008
+    danger: Mapped[float | None] = mapped_column(Float)
     in_mined_area: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -73,6 +75,7 @@ class CandidateScore(Base):
     risk_score: Mapped[float] = mapped_column(Float, nullable=False)
     rank: Mapped[int] = mapped_column(Integer, nullable=False)
     reasons: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    action: Mapped[str | None] = mapped_column(String)  # app.actions.Action
 
 
 class CandidateFeature(Base):
@@ -92,7 +95,7 @@ class Feedback(Base):
     cand_id: Mapped[str] = mapped_column(ForeignKey("candidates.cand_id"), nullable=False)
     outcome: Mapped[str] = mapped_column(
         String, nullable=False
-    )  # confirmed | no_well | inaccessible
+    )  # confirmed | leaking | no_well | inaccessible
     role: Mapped[str] = mapped_column(String, nullable=False)
     user_geom: Mapped[Any | None] = mapped_column(Geometry("POINT", srid=SRID, spatial_index=False))
     note: Mapped[str | None] = mapped_column(Text)
@@ -108,3 +111,20 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String, nullable=False)  # view | export | feedback
     cand_id: Mapped[str | None] = mapped_column(String)
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class TriageVerdict(Base):
+    """The triage agent's check of a site (ADR 0010). Append-only; the latest per site
+    counts. It can only demote, and a field report overrides it."""
+
+    __tablename__ = "triage_verdicts"
+
+    verdict_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
+    cand_id: Mapped[str] = mapped_column(ForeignKey("candidates.cand_id"), nullable=False)
+    verdict: Mapped[str] = mapped_column(String, nullable=False)  # keep | demote
+    lookalike: Mapped[str] = mapped_column(String, nullable=False)
+    confidence: Mapped[str] = mapped_column(String, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    work_order: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    model: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -2,7 +2,8 @@
 ranker writes this file; tests/fixtures/candidates.geojson is a small example.
 Usage: uv run python -m app.seed ../data/out/candidates.geojson
 
-Per feature: kind, rank, probability, risk_score, reasons, dist_*_m, in_mined_area, and
+Per feature: kind, rank, probability, risk_score, reasons, dist_*_m, danger,
+in_mined_area, and
 optionally `vector` (U-Net encoder features, used by the refit). `cand_id` is the DEP
 permit number for known orphan wells. Detections may leave it out: they keep the ID of
 an existing detection within 15 m, or get a new UUID (docs/decisions/0003).
@@ -19,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.actions import recommend
 from app.db import SessionLocal
 from app.models import Candidate, CandidateFeature, CandidateScore, ModelRun
 
@@ -68,6 +70,7 @@ def seed(path: str) -> uuid.UUID:
                 "dist_water_well_m": p.get("dist_water_well_m"),
                 "dist_building_m": p.get("dist_building_m"),
                 "dist_stream_m": p.get("dist_stream_m"),
+                "danger": p.get("danger"),
                 "in_mined_area": p.get("in_mined_area", False),
             }
             session.execute(
@@ -78,6 +81,9 @@ def seed(path: str) -> uuid.UUID:
                     set_={k: v for k, v in values.items() if k != "cand_id"},
                 )
             )
+            action = recommend(
+                p["kind"], p["probability"], p.get("danger"), None, p.get("in_mined_area", False)
+            )
             session.add(
                 CandidateScore(
                     run_id=run.run_id,
@@ -86,6 +92,7 @@ def seed(path: str) -> uuid.UUID:
                     risk_score=p["risk_score"],
                     rank=p["rank"],
                     reasons=p.get("reasons", []),
+                    action=action,
                 )
             )
             if p.get("vector"):
