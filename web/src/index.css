@@ -123,11 +123,18 @@ button:disabled {
 }
 .brand {
   margin: 0;
-  font: 800 20px/1 var(--display);
-  letter-spacing: -0.02em;
+  line-height: 0;
 }
-.brand span {
-  color: var(--red);
+.brand img {
+  height: 40px;
+  width: auto;
+}
+.logo-dark,
+[data-theme='dark'] .logo-light {
+  display: none;
+}
+[data-theme='dark'] .logo-dark {
+  display: inline;
 }
 .spacer {
   flex: 1;

@@ -43,7 +43,8 @@ export default function App() {
         </div>
         <header className="top">
           <h1 className="brand">
-            OrphanWell<span>.</span>AI
+            <img className="logo-light" src="/logo-light.svg" alt="OrphanWell AI" />
+            <img className="logo-dark" src="/logo-dark.svg" alt="OrphanWell AI" />
           </h1>
           <div className="tabs" role="tablist" aria-label="Views">
             {(Object.keys(TABS) as Tab[]).map((t) => (
