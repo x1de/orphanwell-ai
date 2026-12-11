@@ -42,6 +42,7 @@ def to_feature(cand: Candidate, score: CandidateScore, lon: float, lat: float) -
             dist_water_well_m=cand.dist_water_well_m,
             dist_building_m=cand.dist_building_m,
             dist_stream_m=cand.dist_stream_m,
+            danger=cand.danger,
             in_mined_area=cand.in_mined_area,
         ),
     )

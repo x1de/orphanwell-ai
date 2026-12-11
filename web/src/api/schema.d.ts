@@ -140,6 +140,11 @@ export interface components {
         CandidateProperties: {
             /** Cand Id */
             cand_id: string;
+            /**
+             * Danger
+             * @description 0-1: what a leak here would reach (ADR 0008)
+             */
+            danger: number | null;
             /** Dist Building M */
             dist_building_m: number | null;
             /** Dist Stream M */

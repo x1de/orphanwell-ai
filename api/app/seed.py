@@ -2,7 +2,8 @@
 ranker writes this file; tests/fixtures/candidates.geojson is a small example.
 Usage: uv run python -m app.seed ../data/out/candidates.geojson
 
-Per feature: kind, rank, probability, risk_score, reasons, dist_*_m, in_mined_area, and
+Per feature: kind, rank, probability, risk_score, reasons, dist_*_m, danger,
+in_mined_area, and
 optionally `vector` (U-Net encoder features, used by the refit). `cand_id` is the DEP
 permit number for known orphan wells. Detections may leave it out: they keep the ID of
 an existing detection within 15 m, or get a new UUID (docs/decisions/0003).
@@ -68,6 +69,7 @@ def seed(path: str) -> uuid.UUID:
                 "dist_water_well_m": p.get("dist_water_well_m"),
                 "dist_building_m": p.get("dist_building_m"),
                 "dist_stream_m": p.get("dist_stream_m"),
+                "danger": p.get("danger"),
                 "in_mined_area": p.get("in_mined_area", False),
             }
             session.execute(

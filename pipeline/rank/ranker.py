@@ -3,9 +3,12 @@
     uv run python -m rank.ranker
     cd ../api && uv run python -m app.seed ../data/out/candidates.geojson   # load into PostGIS
 
-risk = 0.4 water + 0.3 buildings + 0.2 streams + 0.1 evidence   (docs/decisions/0005)
-Each proximity term is 1 at the well and falls linearly to 0 at its reach. Evidence is
-the stacker's calibrated probability, and 1 for DEP Orphan/Abandoned List wells.
+risk = P(well) x (FLOOR + (1 - FLOOR) x danger)              (docs/decisions/0008)
+danger = (4 water + 3 buildings + 2 streams) / 9: what a leak here would reach. Each
+proximity term is 1 at the site and falls linearly to 0 at its reach. P(well) is the
+stacker's calibrated probability, and 1 for DEP Orphan/Abandoned List wells. Risk is
+the expected harm, so a 20% site counts a fifth of a sure one at the same spot; FLOOR
+keeps some risk for a sure well with no people or water nearby (methane still escapes).
 
 Candidates = stacker sites with prob >= MIN_PROB and no drilled DEP well within
 REGISTRY_M (those are documented already), plus every DEP Orphan/Abandoned List well.
@@ -25,7 +28,8 @@ from rank.stack import FEATURES, LABEL_M, logit
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 OUT = DATA / "out"
-WEIGHTS = {"water": 0.4, "building": 0.3, "stream": 0.2, "evidence": 0.1}
+DANGER_WEIGHTS = {"water": 4 / 9, "building": 3 / 9, "stream": 2 / 9}
+FLOOR = 0.1  # share of the risk a sure well keeps even with no people or water nearby
 REACH_M = {"water": 1_000, "building": 500, "stream": 300}
 MIN_PROB = 0.5
 REGISTRY_M = LABEL_M
@@ -100,7 +104,8 @@ def main() -> None:
     c["in_mined_area"] = mined | near_pt
 
     prox = {k: 1 - np.minimum(c[f"dist_{k}_m"], r) / r for k, r in REACH_M.items()}
-    c["risk_score"] = sum(WEIGHTS[k] * prox[k] for k in REACH_M) + WEIGHTS["evidence"] * c["prob"]
+    c["danger"] = sum(DANGER_WEIGHTS[k] * prox[k] for k in REACH_M)
+    c["risk_score"] = c["prob"] * (FLOOR + (1 - FLOOR) * c["danger"])
     c = c.sort_values("risk_score", ascending=False).reset_index(drop=True)
     c["rank"] = np.arange(1, len(c) + 1)
     c["reasons"] = c.apply(reasons, axis=1)
@@ -117,6 +122,7 @@ def main() -> None:
             "rank": int(row.rank),
             "probability": round(float(row.prob), 4),
             "risk_score": round(float(row.risk_score), 4),
+            "danger": round(float(row.danger), 4),
             "reasons": row.reasons,
             "dist_water_well_m": round(float(row.dist_water_m), 1),
             "dist_building_m": round(float(row.dist_building_m), 1),
@@ -131,13 +137,18 @@ def main() -> None:
     stacker = json.loads((DATA / "rank" / "stacker.json").read_text())
     collection = {
         "type": "FeatureCollection",
-        "model_versions": {"stacker": stacker, "weights": WEIGHTS, "reach_m": REACH_M},
+        "model_versions": {
+            "stacker": stacker,
+            "danger_weights": DANGER_WEIGHTS,
+            "floor": FLOOR,
+            "reach_m": REACH_M,
+        },
         "metrics": {"n_candidates": len(features), "n_known_orphans": int(len(orphans))},
         "features": features,
     }
     (OUT / "candidates.geojson").write_text(json.dumps(collection))
     print(c.kind.value_counts().to_dict(), "->", OUT / "candidates.geojson")
-    print(c[["rank", "kind", "risk_score", "prob"]].head(10).to_string(index=False))
+    print(c[["rank", "kind", "risk_score", "prob", "danger"]].head(10).to_string(index=False))
 
 
 if __name__ == "__main__":

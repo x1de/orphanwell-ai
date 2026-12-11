@@ -106,6 +106,18 @@
             "title": "Cand Id",
             "type": "string"
           },
+          "danger": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-1: what a leak here would reach (ADR 0008)",
+            "title": "Danger"
+          },
           "dist_building_m": {
             "anyOf": [
               {
@@ -182,6 +194,7 @@
           "dist_water_well_m",
           "dist_building_m",
           "dist_stream_m",
+          "danger",
           "in_mined_area"
         ],
         "title": "CandidateProperties",

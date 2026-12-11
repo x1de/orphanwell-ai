@@ -1,6 +1,6 @@
 # 0005. Risk ranker weights, reaches and candidate cut
 
-- Status: accepted
+- Status: superseded by 0008 (weights and reaches still apply)
 - Date: 2026-12-06
 - Deciders: Rishi
 
